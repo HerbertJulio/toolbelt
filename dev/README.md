@@ -30,6 +30,7 @@ package/                       what users get
       shopcheck/               store checks: domain age, CNPJ, look-alike addresses
       renewals/                subscriptions and free trials, charge reminders
       siteclock/               time per site, daily limits, focus sessions
+      popout/                  floats the page's video in picture-in-picture
   host/
     bridge.py                  local bridge (native messaging host app.toolbelt.bridge)
     updater.py                 downloads, verifies and installs new versions

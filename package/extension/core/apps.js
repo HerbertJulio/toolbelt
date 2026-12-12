@@ -111,5 +111,16 @@ globalThis.HUB_APPS = Object.freeze([
       excludeMatches: CALL_SITES,
       runAt: "document_start"
     }]
+  },
+  {
+    id: "popout",
+    name: "PopOut",
+    description: "Floats the video from any page in a small window that stays on top, so you keep watching while you use other programs.",
+    version: "1.0.0",
+    icon: "apps/popout/icon-128.png",
+    enabledByDefault: true,
+    popup: "apps/popout/popup.html",
+    background: "apps/popout/background.js",
+    translations: "apps/popout/translations.js"
   }
 ]);

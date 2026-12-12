@@ -56,6 +56,12 @@
         "default": "Alt+Shift+O"
       },
       "description": "__MSG_commandOptions__"
+    },
+    "float-video": {
+      "suggested_key": {
+        "default": "Alt+Shift+F"
+      },
+      "description": "__MSG_commandFloat__"
     }
   },
   "background": {

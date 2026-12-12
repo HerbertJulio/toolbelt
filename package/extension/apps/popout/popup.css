@@ -1,0 +1,58 @@
+:root{
+  color-scheme:dark;
+  --bg:#15181c;--card:#1e2227;--raise:#262b31;--line:#2c3239;--ink:#eef1f4;--muted:#9ba4af;--bad:#ff9f88;
+  --teal:#38d6d6;--teal-hi:#62e4e4;--teal-ink:#0c1717;--teal-soft:#38d6d61f;
+  font:13px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+/* 360 px in the toolbar popup; centered column when opened in a full tab. */
+body{width:360px;margin:0 auto;background:var(--bg);color:var(--ink);font:13px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+h2,p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+svg{display:block;flex:none}
+
+.top{display:flex;align-items:center;gap:10px;padding:12px 12px 10px 14px;border-bottom:1px solid var(--line)}
+.top img{border-radius:7px}
+.brand{flex:1;min-width:0;display:grid;line-height:1.2}
+.brand strong{font-size:15px;letter-spacing:-.2px}
+.brand span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+main{padding:14px 12px 14px}
+.block{padding-top:16px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 8px}
+h2{font-size:12px;font-weight:650;letter-spacing:.3px;text-transform:uppercase;color:var(--muted)}
+.card{padding:11px 12px;border-radius:12px;background:var(--card)}
+
+/* ---------- The button ---------- */
+.float{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;padding:10px 16px;border-radius:12px;
+  background:var(--teal);color:var(--teal-ink);font-size:15px;font-weight:650;letter-spacing:-.1px;transition:background-color .15s ease}
+.float:hover:not(:disabled){background:var(--teal-hi)}
+.float.on{background:var(--raise);color:var(--teal);box-shadow:inset 0 0 0 1px #38d6d659}
+.float.on:hover:not(:disabled){background:#2e343b}
+.float.busy{cursor:progress}
+.state{margin:9px 2px 0;font-size:12.5px;color:var(--muted);text-align:center;min-height:18px}
+.state.live{color:var(--teal)}
+
+#note{margin-top:10px;font-size:12.5px;line-height:1.45;color:var(--bad);padding:9px 11px;border-radius:10px;background:var(--card)}
+#note:empty{display:none}
+
+/* ---------- Shortcut ---------- */
+.shortcut{margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:12.5px;color:var(--muted)}
+.shortcut .label{color:var(--ink);font-weight:600}
+.keys{display:flex;align-items:center;gap:3px;color:var(--muted)}
+kbd{font:600 12px/1 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;padding:4px 6px;border-radius:6px;background:var(--raise);color:var(--ink);border:1px solid var(--line);border-bottom-width:2px}
+.shortcut .hint{flex-basis:100%}
+.link{color:var(--teal);font-size:12.5px;font-weight:600;margin-left:auto}
+.link:hover{text-decoration:underline}
+
+/* ---------- Tips ---------- */
+.tips{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.tips li{position:relative;padding-left:16px;font-size:12.5px;line-height:1.45;color:#cdd3da}
+.tips li::before{content:"";position:absolute;left:3px;top:7px;width:5px;height:5px;border-radius:50%;background:var(--teal)}
+.tips b{color:var(--ink);font-weight:650}
+
+@media (prefers-reduced-motion:reduce){.float{transition:none}}

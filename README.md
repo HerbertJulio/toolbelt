@@ -10,6 +10,7 @@ Apps:
 - **ShopCheck**: checks a store before you buy: how old the site is, the company's CNPJ and addresses that imitate big brands.
 - **Renewals**: your subscriptions and free trials, the monthly total and a reminder before each charge.
 - **SiteClock**: time spent per site, daily limits and focus sessions (off until you turn it on).
+- **PopOut**: floats the video of any page in a small window that stays on top of other programs, so you keep watching while you work or play.
 
 Windows only (64-bit), with Chrome, Edge or Brave.
 
