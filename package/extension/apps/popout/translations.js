@@ -10,6 +10,7 @@ HubI18n.add("pt", {
   "Floating video, always on top": "Vídeo flutuante, sempre por cima",
   "Float video": "Abrir em janela flutuante",
   "Close floating video": "Fechar a janela flutuante",
+  "Float video with PopOut": "Abrir em janela flutuante com o PopOut",
   "Looking for a video…": "Procurando um vídeo…",
   "A video from this tab is floating.": "Um vídeo desta aba está flutuando.",
   "Video playing on this page.": "Vídeo tocando nesta página.",

@@ -236,7 +236,7 @@ Three ways to float the video, and the same three close it:
 
 - **The app**: open Toolbelt, click **PopOut**, then **Float video** (or **Close floating video** when one is floating).
 - **Alt + Shift + F**: float or close from the keyboard.
-- **Right-click**: on the page or on a video, choose **Float video**.
+- **Right-click**: on the page or on a video, choose **Float video with PopOut**.
 
 PopOut picks the video that is playing; when none is, the largest one on screen. It also finds players inside frames, such as Crunchyroll's or a YouTube or Vimeo player embedded in another site, and players that sites tuck away inside their own components. When you right-click a video, that video floats. If a site turns picture-in-picture off for its player, PopOut turns it back on for that video while it floats.
 

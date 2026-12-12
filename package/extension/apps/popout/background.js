@@ -5,7 +5,7 @@
   const APP = "popout", COMMAND = "float-video", MENU = "popout-float";
   importScripts("/apps/popout/pip.js");
   const quiet = () => void chrome.runtime.lastError;
-  const title = () => HubI18n.t("Float video");
+  const title = () => HubI18n.t("Float video with PopOut");
 
   // ---------- Right-click menu ----------
   async function createMenu() {
