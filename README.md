@@ -24,5 +24,7 @@ After that, updates arrive on their own. Usage details: [package/README.md](pack
 ## Develop
 
 How to add a new app to Toolbelt and publish a version: [dev/README.md](dev/README.md).
+Contributing an app through a pull request (and the automated security check it must
+pass): [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The `package/tools` folder (yt-dlp, FFmpeg, Deno and portable Python) is not in the repository. Without it, `INSTALL.cmd` downloads each tool and checks its published SHA-256.
