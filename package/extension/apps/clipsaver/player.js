@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const VERSION = "6.0.0", F = VideoSources, R = VideoRules, S = ClipSaverSites;
+  const VERSION = "6.1.0", F = VideoSources, R = VideoRules, S = ClipSaverSites;
   if ([location.href, ...Array.from(location.ancestorOrigins || [])].some(R.meeting)) return;
   // After the extension reloads, the old copy loses access to Chrome and gives way to the new one.
   const prior = globalThis.__clipSaver;
@@ -23,6 +23,9 @@
   const firstUrl = performance.getEntriesByType("navigation")[0]?.name || location.href;
   let readdTimer = 0, streams = [], discovery = null, refreshTimer = 0, lastContext = null, menu = null, siteHost = "", virtual = null, thumb = null, toastHost = null;
   const pointer = {x:-1, y:-1, at:0};
+  // Interface language (core/i18n.js). Older registrations may inject this script without it.
+  const tr = text => globalThis.HubI18n ? HubI18n.t(text) : text;
+  const translate = root => globalThis.HubI18n?.watch(root); // only ClipSaver's own shadow roots, never the page
 
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(`
@@ -231,7 +234,7 @@
     return "";
   }
   function resolveFrom(t, url) {
-    const base = F.pageDescriptor(url,{title:({linkedin:"LinkedIn",facebook:"Facebook",instagram:"Instagram"}[S.site()] || "Feed") + " video", poster:F.http(t.v.poster) || ""});
+    const base = F.pageDescriptor(url,{title:tr({linkedin:"LinkedIn video",facebook:"Facebook video",instagram:"Instagram video"}[S.site()] || "Feed video"), poster:F.http(t.v.poster) || ""});
     if (!base) return null;
     base.hint = {...base.hint, width:t.v.videoWidth || 0, height:t.v.videoHeight || 0, duration:Number.isFinite(t.v.duration) ? t.v.duration : 0};
     t.resolved = base; t.resolvedFor = t.resourceKey;
@@ -263,7 +266,7 @@
     for (const c of ["track","fill"]) { const el = document.createElementNS(ring.namespaceURI,"circle"); el.setAttribute("cx","12"); el.setAttribute("cy","12"); el.setAttribute("r","11"); el.setAttribute("class",c); ring.append(el); }
     ring.lastChild.setAttribute("stroke-dasharray","69.12"); ring.lastChild.setAttribute("stroke-dashoffset","69.12");
     ic.append(S.graphic("down"));
-    btn.append(ic, tx, q); root.append(btn);
+    btn.append(ic, tx, q); root.append(btn); translate(root);
     const t = {v, host:e, root, btn, ic, tx, q, disc, ring, icon:"down", kind, look:"", id:null, key:"", sig:"", seq:0, instance:"p"+(++serial), controller:new AbortController(), crowded:false};
     btn.addEventListener("click", event => {
       if (!event.isTrusted) return;
@@ -291,12 +294,15 @@
     if (busy) { if (!t.ring.isConnected) t.ic.append(t.ring); t.ring.lastChild.setAttribute("stroke-dashoffset", String(69.12*(1-(pct ?? 12)/100))); }
     else t.ring.remove();
     const label = busy ? (pct !== null ? pct + "%" : phase === "queued" ? "Queued" : "Downloading") : status === "done" ? "Downloaded" : status === "failed" ? "Unavailable" : "Download";
-    if (t.tx.textContent !== label) t.tx.textContent = label;
+    // Compared with the last English text set, not with the DOM: the DOM holds the translated text.
+    if (t.label !== label) { t.label = label; t.tx.textContent = label; }
     const q = status === "ready" && t.row?.best && t.shape !== "rail" ? t.row.best : "";
-    if (t.q.textContent !== q) t.q.textContent = q;
+    if (t.quality !== q) { t.quality = q; t.q.textContent = q; }
     const tip = busy ? job.stage + (pct !== null ? " · " + pct + "%" : "") : status === "done" ? "Already downloaded. Click to open or download again"
       : status === "failed" ? (t.row?.error || "Unavailable") + " · click to try again" : preferences.click === "quick" ? "Download now in the default format · Shift+click to choose" : "Download this video";
-    t.btn.title = "ClipSaver · " + tip; t.btn.setAttribute("aria-label", "ClipSaver: " + (status === "ready" ? "download this video" : label));
+    const title = "ClipSaver · " + tip, aria = "ClipSaver: " + (status === "ready" ? "download this video" : label);
+    if (t.tip !== title) { t.tip = title; t.btn.title = title; }
+    if (t.aria !== aria) { t.aria = aria; t.btn.setAttribute("aria-label", aria); }
     t.btn.setAttribute("aria-expanded", menu?.target === t ? "true" : "false");
     t.btn.classList.toggle("compact", !!opts.compact);
     t.btn.style.setProperty("--alpha", opts.compact ? String(opts.alpha ?? 1) : "1");
@@ -541,7 +547,7 @@
     if (!toastHost) {
       toastHost = element("span"); toastHost.dataset.scUi = "toast";
       const root = toastHost.attachShadow({mode:"closed"}); root.adoptedStyleSheets = [sheet];
-      toastHost._box = element("div","toast"); toastHost._box.setAttribute("role","status"); root.append(toastHost._box);
+      toastHost._box = element("div","toast"); toastHost._box.setAttribute("role","status"); root.append(toastHost._box); translate(root);
     }
     const box = toastHost._box; box.className = "toast" + (bad ? " bad" : "");
     box.replaceChildren(element("b", "", bad ? "ClipSaver" : lead || "ClipSaver"), document.createTextNode(text));

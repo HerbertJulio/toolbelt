@@ -1,18 +1,20 @@
 (() => {
   "use strict";
   // Chrome toolbar icon: a progress ring during downloads; otherwise, how many videos are ready on the tab.
+  // The tooltip is not page text: it is translated here (core/i18n.js, when loaded).
+  const tr = (text, values) => globalThis.HubI18n ? HubI18n.t(text, values) : text.replace(/\{(\w+)\}/g, (all, name) => values && name in values ? values[name] : all);
   function model(jobs, ready = 0) {
     const active = jobs.filter(j => ["checking","running","cancelling"].includes(j.phase)).sort((a,b) => a.created - b.created);
     const queued = jobs.filter(j => j.phase === "queued").length;
     const lead = active.find(j => j.phase === "running" && Number.isFinite(j.percent)) || active[0];
     if (!lead && !queued) {
       return {active:false, percent:null, badge:ready ? String(Math.min(ready, 99)) : "", count:!!ready,
-        title:ready ? "ClipSaver · " + ready + (ready === 1 ? " video ready" : " videos ready") + " on this tab" : "Toolbelt"};
+        title:ready ? tr(ready === 1 ? "ClipSaver · {n} video ready on this tab" : "ClipSaver · {n} videos ready on this tab", {n:ready}) : "Toolbelt"};
     }
     const percent = Number.isFinite(lead?.percent) ? Math.round(lead.percent) : null;
     const badge = percent !== null ? percent + "%" : "…";
-    const lines = ["ClipSaver", ...active.map(j => j.title + " · " + j.stage + (Number.isFinite(j.percent) ? " · " + Math.round(j.percent) + "%" : ""))];
-    if (queued) lines.push(queued + " queued");
+    const lines = ["ClipSaver", ...active.map(j => j.title + " · " + tr(j.stage || "") + (Number.isFinite(j.percent) ? " · " + Math.round(j.percent) + "%" : ""))];
+    if (queued) lines.push(tr("{n} queued", {n:queued}));
     return {active:true, percent, badge, count:false, title:lines.join("\n")};
   }
   function icon(state) {

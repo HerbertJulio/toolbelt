@@ -359,11 +359,19 @@ def read_state():
         return {}
 
 
+def min_gap(every):
+    """Shortest time between two automatic checks: the interval chosen in the extension (minutes), less 15 minutes
+    so a timer that fires a little early still counts. Older extensions send nothing: INTERVAL."""
+    if isinstance(every, int) and not isinstance(every, bool) and 60 <= every <= 1440:
+        return (every - 15) * 60 * 1000
+    return INTERVAL
+
+
 def run(req):
     force, apply = req.get("force") is True, req.get("apply") is not False
     saved = read_state()
     now = int(time.time() * 1000)
-    if not force and 0 <= now - int(saved.get("checkedAt") or 0) < INTERVAL:
+    if not force and 0 <= now - int(saved.get("checkedAt") or 0) < min_gap(req.get("every")):
         return {**saved, "skipped": True}
     url, local = catalog_url()
     with lock():

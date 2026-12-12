@@ -912,17 +912,28 @@ def folder_setting(file):
     return file.read_text(encoding="utf-8-sig").strip().strip('"') if file.is_file() else ""
 
 
-def choose_folder_windows(start):
+PICKER_TITLE = "ClipSaver: where to save videos"
+
+
+def picker_title(req):
+    """The extension sends the dialog title in the interface language; anything odd falls back to English."""
+    title = req.get("title")
+    if isinstance(title, str) and 0 < len(title) <= 120 and not any(ord(c) < 32 for c in title):
+        return title
+    return PICKER_TITLE
+
+
+def choose_folder_windows(start, title):
     """Folder picker through PowerShell, for the installer's portable Python (which has no tkinter)."""
     script = ("Add-Type -AssemblyName System.Windows.Forms;"
               "[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
               "$d=New-Object System.Windows.Forms.FolderBrowserDialog;"
-              "$d.Description='ClipSaver: where to save videos';"
+              "$d.Description=$env:CLIPSAVER_TITLE;"
               "$d.ShowNewFolderButton=$true;"
               "$d.SelectedPath=$env:CLIPSAVER_FOLDER;"
               "$f=New-Object System.Windows.Forms.Form -Property @{TopMost=$true;ShowInTaskbar=$false};"
               "if($d.ShowDialog($f) -eq 'OK'){[Console]::Out.Write($d.SelectedPath)};$f.Dispose()")
-    env = dict(os.environ, CLIPSAVER_FOLDER=str(start) if start.is_dir() else str(Path.home()))
+    env = dict(os.environ, CLIPSAVER_FOLDER=str(start) if start.is_dir() else str(Path.home()), CLIPSAVER_TITLE=title)
     try:
         out = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass",
                               "-Command", script], capture_output=True, env=env, timeout=900, creationflags=FLAGS)
@@ -931,14 +942,14 @@ def choose_folder_windows(start):
     return out.stdout.decode("utf-8", "replace").strip()
 
 
-def choose_folder(start):
+def choose_folder(start, title=PICKER_TITLE):
     """Windows folder picker, always on top of Chrome."""
     try:
         import tkinter
         from tkinter import filedialog
     except ImportError:
         if os.name == "nt":
-            return choose_folder_windows(start)
+            return choose_folder_windows(start, title)
         raise Problem("This Python has no folder picker. Type the path in the field.") from None
     root = tkinter.Tk()
     try:
@@ -946,7 +957,7 @@ def choose_folder(start):
         root.attributes("-topmost", True)
         root.update()
         picked = filedialog.askdirectory(parent=root, initialdir=str(start) if start.is_dir() else str(Path.home()),
-                                         title="ClipSaver: where to save videos", mustexist=False)
+                                         title=title, mustexist=False)
     finally:
         root.destroy()
     return picked or ""
@@ -957,7 +968,7 @@ def folder(req):
     current = destination()
     value = req.get("set")
     if req.get("pick") is True:
-        value = choose_folder(current)
+        value = choose_folder(current, picker_title(req))
         if not value:
             return {"folder": str(current), "changed": False}
     if value is None:

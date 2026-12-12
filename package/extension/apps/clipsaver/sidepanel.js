@@ -1,19 +1,25 @@
 "use strict";
+HubI18n.watch(document);
 const R=VideoRules, $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const label={ready:"Ready",checking:"Checking",found:"Detected",failed:"Unavailable",queued:"Queued",running:"Downloading",done:"Done",cancelling:"Cancelling",cancelled:"Cancelled"};
 const kind={post:"Post",player:"Direct file",page:"Player page",hls:"HLS",dash:"DASH",stream:"Streaming"};
 let current, win, state, view="library", detailId=null, selected=new Set(), shown=[], nonce="", formKey="", dirty=false, revision=0, timer, noticeTimer;
 let previousCapture="", tabPage="", hist=[], folderInfo=null;
 const node=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!=null)el.textContent=txt;return el;};
+// Text from sites or the user (titles, creators, file names, paths): never translated.
+const verbatim=(tag,txt)=>{const el=node(tag,"",txt);el.translate=false;return el;};
+// Separate text nodes joined by " · ", so each part is translated on its own.
+const dots=list=>list.filter(Boolean).flatMap((x,i)=>i?[" · ",x]:[x]);
 function button(text,fn,cls="",title=""){const b=node("button",cls,text);b.type="button";if(title)b.title=title;b.addEventListener("click",()=>action(fn));return b;}
-function note(text="",bad=false){clearTimeout(noticeTimer);const n=$("#message");n.textContent=text;n.className=bad?"error":"";if(text&&!bad)noticeTimer=setTimeout(()=>{if(n.textContent===text)n.textContent="";},7000);}
+// text: a string or a list of strings and nodes. No read-back of the text (it may be shown translated): the next note() clears the timer.
+function note(text="",bad=false){clearTimeout(noticeTimer);const n=$("#message");n.replaceChildren(...[text].flat().filter(x=>x!=null&&x!==""));n.className=bad?"error":"";if(text&&!bad)noticeTimer=setTimeout(()=>n.replaceChildren(),7000);}
 function action(fn){return Promise.resolve().then(fn).catch(e=>note(e.message||String(e),true));}
 async function msg(op,extra={}){const r=await chrome.runtime.sendMessage({op,tab:current,...extra});if(!r?.ok)throw Error(r?.error||"Update the extension and reload the tab.");return r.data;}
-function option(select,value,text){select.add(new Option(text,String(value)));}
+function option(select,value,text){const o=new Option(text,String(value));select.add(o);return o;}
 function dynamic(select,values,fallback){
   const sig=JSON.stringify(values);if(select.dataset.values===sig)return;
   const value=select.value;select.replaceChildren();option(select,"",fallback);
-  for(const v of values)option(select,v,v);if(values.includes(value))select.value=value;select.dataset.values=sig;
+  for(const v of values)option(select,v,v).translate=false;if(values.includes(value))select.value=value;select.dataset.values=sig;
 }
 function changeView(value){
   if(view==="library" && value!=="library")stopPreview();
@@ -24,7 +30,7 @@ function changeView(value){
 }
 function infoLine(r){
   const i=r.info||r.hint||{},v=R.resolution(i);
-  return [r.entry?"Item "+r.entry:"",i.creator,r.site,i.duration?R.time(Math.round(i.duration)*1000):"",v?v+"p":"",i.fps?Math.round(i.fps)+" fps":""].filter(Boolean).join(" · ");
+  return dots([r.entry?"Item "+r.entry:"",i.creator&&verbatim("span",i.creator),r.site&&verbatim("span",r.site),i.duration?R.time(Math.round(i.duration)*1000):"",v?v+"p":"",i.fps?Math.round(i.fps)+" fps":""]);
 }
 function filtered(){
   const f=Object.fromEntries(new FormData($("#filters")));f.text=$("#search").value;
@@ -32,7 +38,7 @@ function filtered(){
   const rows=state.rows.filter(r=>R.matches(r,f,saved.has(r.id)));
   const meta=r=>r.info||r.hint||{};
   rows.sort((a,b)=>{
-    if(f.sort==="title")return String(meta(a).title||"").localeCompare(meta(b).title||"","en-US");
+    if(f.sort==="title")return String(meta(a).title||"").localeCompare(meta(b).title||"",HubI18n.locale());
     if(f.sort==="short")return (meta(a).duration||Infinity)-(meta(b).duration||Infinity);
     if(f.sort==="long")return (meta(b).duration||0)-(meta(a).duration||0);
     if(f.sort==="quality")return R.resolution(meta(b))-R.resolution(meta(a));
@@ -42,8 +48,8 @@ function filtered(){
 }
 async function batch(ids,options){
   if(!ids.length)return;const result=await msg("start",{ids,options});
-  const reasons=result.skipped.slice(0,2).map(x=>x.title+" — "+x.error);
-  note([result.added.length+" queued.",...reasons,result.skipped.length>2?(result.skipped.length-2)+" more unavailable.":""].filter(Boolean).join(" "),!!result.skipped.length);
+  const reasons=result.skipped.slice(0,2).flatMap(x=>[" ",verbatim("span",x.title)," — ",x.error]);
+  note([result.added.length+" queued.",...reasons,...(result.skipped.length>2?[" ",(result.skipped.length-2)+" more unavailable."]:[])],!!result.skipped.length);
   if(result.added.length)changeView("downloads");await load();
 }
 const cardNodes=new Map(), clipCache=new Map();
@@ -91,7 +97,7 @@ function createCard(id){
   media.append(image,thumbButton);
   const body=node("div","card-body"),head=node("div","card-title"),check=node("input");check.type="checkbox";
   check.addEventListener("change",()=>{if(check.checked)selected.add(id);else selected.delete(id);selection();});
-  const title=button("",()=>openDetail(id),"title");head.append(check,title);
+  const title=button("",()=>openDetail(id),"title");title.translate=false;head.append(check,title);
   const meta=node("p","info"),actions=node("div","row-actions"),badge=node("span","state");
   const down=button("Download",()=>batch([id]),"down");
   actions.append(badge,down,button("Options",()=>openDetail(id)));body.append(head,meta);item.append(media,body,actions);
@@ -104,7 +110,7 @@ function updateCard(c,r){
   const title=r.info?.title||r.hint.title,posterSet=[...new Set([r.hint?.poster,r.info?.poster].filter(Boolean))];
   if(c.title.textContent!==title)c.title.textContent=title;
   c.check.checked=selected.has(r.id);c.check.setAttribute("aria-label","Select "+title);
-  c.meta.textContent=infoLine(r);c.badge.textContent=r.saved&&r.status==="ready"?"Already downloaded":label[r.status]||r.status;c.badge.className="state "+r.status;
+  c.meta.replaceChildren(...infoLine(r));c.badge.textContent=r.saved&&r.status==="ready"?"Already downloaded":label[r.status]||r.status;c.badge.className="state "+r.status;
   c.down.hidden=r.status!=="ready";c.thumbButton.setAttribute("aria-label","Play preview of "+title);
   const signature=posterSet.join(" ");
   if(c.posterKey!==signature){c.posterKey=signature;c.posters=posterSet;c.posterIndex=0;c.image.hidden=true;c.media.classList.remove("has-image");
@@ -123,7 +129,7 @@ function drawList(){
     updateCard(c,r);
     if(cards.children[i]!==c.item)cards.insertBefore(c.item,cards.children[i]||null);
   });
-  $("#count").textContent=shown.length+" of "+state.rows.length;
+  $("#count").replaceChildren(String(shown.length)," of ",String(state.rows.length)); // " of " alone: a "{n} of {m}" key would catch other text
   const empty=$("#empty");empty.hidden=shown.length>0;
   empty.textContent=state.meeting?"Video calls are left out of detection.":state.blocked?"Detection is paused or this page is off-limits.":state.rows.length?"No videos match the filters.":connectionNote||"Looking for videos on this tab. Posts are added as they scroll into view.";
   $("#add-link").hidden=state.blocked||!VideoSources.network(R.hostOf(state.page));
@@ -137,21 +143,21 @@ function selection(){
   $("#batch-all").disabled=!shown.length;$("#batch-all").textContent="Download all ("+shown.length+")";
 }
 function jobCard(j){
-  const card=node("article","job"), top=node("div","job-head");top.append(node("strong","",j.title),node("span","state "+j.phase,label[j.phase]||j.phase));
+  const card=node("article","job"), top=node("div","job-head");top.append(verbatim("strong",j.title),node("span","state "+j.phase,label[j.phase]||j.phase));
   card.append(top);
   if(j.options){
     const opt=j.options,parts=[R.modes[opt.mode],opt.height?opt.height+"p":"",opt.subs?"subtitles":""];
     if(opt.clip?.start||opt.clip?.end!=null)parts.push(R.time(opt.clip.start)+" – "+(opt.clip.end===null?"end":R.time(opt.clip.end)));
-    card.append(node("small","",parts.filter(Boolean).join(" · ")));
+    const line=node("small");line.append(...dots(parts));card.append(line);
   }
   const actions=node("div","row-actions");
   if(j.file){
-    card.append(node("small","",j.file.name),node("small","",j.file.folder));
+    card.append(verbatim("small",j.file.name),verbatim("small",j.file.folder));
     if(j.file.canReveal)actions.append(button("Open",async()=>{await msg("openFile",{job:j.id});},"primary"),
       button("Show in folder",async()=>{await msg("reveal",{job:j.id});note("Folder opened in File Explorer.");}));
     else if(j.file.notice)card.append(node("small","",j.file.notice));
   }else{
-    card.append(node("small",j.phase==="failed"?"job-stage bad":"job-stage",stageText(j)));
+    card.append(showStage(node("small",j.phase==="failed"?"job-stage bad":"job-stage"),j));
     if(["checking","running"].includes(j.phase)){
       const known=j.phase==="running"&&Number.isFinite(j.percent),bar=node("div","bar"+(known?"":" wait")),fill=node("i");
       if(known)fill.style.width=j.percent+"%";bar.setAttribute("role","progressbar");bar.setAttribute("aria-label","Progress of "+j.title);bar.append(fill);card.append(bar);
@@ -168,7 +174,9 @@ function jobCard(j){
   return card;
 }
 const downloadCards=new Map();let jobLimit=80;
-function stageText(j){return [j.stage,Number.isFinite(j.percent)?Math.round(j.percent)+"%":"",j.speed,j.eta?j.eta+" left":""].filter(Boolean).join(" · ");}
+function stageParts(j){return [j.stage,Number.isFinite(j.percent)?Math.round(j.percent)+"%":"",j.speed,j.eta?j.eta+" left":""].filter(Boolean);}
+// The English text is kept in data-text: the element may show it translated.
+function showStage(el,j){const text=stageParts(j).join(" · ");if(el.dataset.text!==text){el.dataset.text=text;el.replaceChildren(...dots(stageParts(j)));}return el;}
 function downloadGroup(j){return ["checking","running","cancelling"].includes(j.phase)?0:j.phase==="queued"?1:2;}
 function drawDownloads(){
   if(!state)return;
@@ -184,7 +192,7 @@ function drawDownloads(){
     if(!c||c.phase!==j.phase){c?.el.remove();c={phase:j.phase,el:jobCard(j)};downloadCards.set(j.id,c);}
     else if(j.phase==="running"){
       const text=c.el.querySelector(".job-stage"),bar=c.el.querySelector(".bar"),fill=bar?.firstChild;
-      if(text.textContent!==stageText(j))text.textContent=stageText(j);
+      showStage(text,j);
       if(bar){const known=Number.isFinite(j.percent);bar.classList.toggle("wait",!known);fill.style.width=known?j.percent+"%":"";}
     }
     if(box.children[i]!==c.el)box.insertBefore(c.el,box.children[i]||null);
@@ -216,7 +224,7 @@ function optionsFor(r,wanted){
 }
 function drawDetail(){
   const r=state?.rows.find(x=>x.id===detailId);if(!r){changeView("library");return;}
-  $("#dt-title").textContent=r.info?.title||r.hint.title;$("#dt-meta").textContent=infoLine(r);
+  $("#dt-title").textContent=r.info?.title||r.hint.title;$("#dt-meta").replaceChildren(...infoLine(r));
   const b=$("#dt-status");b.textContent=label[r.status]||r.status;b.className="state "+r.status;
   $("#dt-error").textContent=r.error||"";$("#verify").disabled=r.status==="checking";$("#options").hidden=!r.info||r.status!=="ready";
   $("#hide-one").textContent=r.hidden?"Show button on this video":"Hide button on this video";
@@ -237,10 +245,10 @@ function drawDetail(){
   }
   updateCut();
   $("#share-note").textContent=r.shared?"This link brought the format and clip chosen by whoever shared it.":r.share?"Anyone with the extension gets the same format and clip.":"The player didn't provide a stable public link to share.";
-  const facts=[["Creator",i.creator],["Duration",i.duration?R.time(i.duration*1000):""],["Highest resolution",i.width&&i.height?i.width+" × "+i.height:""],["Max FPS",i.fps?String(i.fps):""],
-    ["Source formats",i.containers?.join(", ")],["Audio",i.audio?"Available":"No audio track"],["Subtitles",i.subtitles?"Available":"Not listed"],
-    ["Estimated size",i.bytes?(i.bytes/1024/1024).toFixed(1)+" MiB":""],["Published",/^\d{8}$/.test(i.date||"")?i.date.replace(/^(\d{4})(\d{2})(\d{2})$/,"$2/$3/$1"):""],["Source",kind[r.kind]||r.kind]];
-  $("#facts").replaceChildren(...facts.filter(x=>x[1]).flatMap(([k,v])=>[node("dt","",k),node("dd","",v)]));
+  const facts=[["Creator",i.creator,true],["Duration",i.duration?R.time(i.duration*1000):""],["Highest resolution",i.width&&i.height?i.width+" × "+i.height:""],["Max FPS",i.fps?String(i.fps):""],
+    ["Source formats",i.containers?.join(", "),true],["Audio",i.audio?"Available":"No audio track"],["Subtitles",i.subtitles?"Available":"Not listed"],
+    ["Estimated size",i.bytes?(i.bytes/1024/1024).toFixed(1)+" MiB":""],["Published",/^\d{8}$/.test(i.date||"")?new Date(Date.UTC(i.date.slice(0,4),i.date.slice(4,6)-1,i.date.slice(6))).toLocaleDateString(HubI18n.locale(),{timeZone:"UTC",year:"numeric",month:"2-digit",day:"2-digit"}):""],["Source",kind[r.kind]||r.kind]];
+  $("#facts").replaceChildren(...facts.filter(x=>x[1]).flatMap(([k,v,raw])=>[node("dt","",k),raw?verbatim("dd",v):node("dd","",v)]));
 }
 async function openDetail(id){
   const r=state?.rows.find(x=>x.id===id);if(!r)return;
@@ -265,9 +273,10 @@ function drawSettings(){
   void drawShortcuts();
 }
 async function readFolder(change){
-  $("#folder-path").textContent=change?.pick?"Choose the folder in the Windows dialog…":"Checking…";
+  // #folder-path is a <code> element, which HubI18n skips: its status text is translated here.
+  $("#folder-path").textContent=HubI18n.t(change?.pick?"Choose the folder in the Windows dialog…":"Checking…");
   try{folderInfo=await msg("folder",change||{});}
-  catch(e){$("#folder-path").textContent=e.message;throw e;}
+  catch(e){$("#folder-path").textContent=HubI18n.t(e.message);throw e;}
   $("#folder-path").textContent=folderInfo.folder;$("#folder-reset").hidden=!folderInfo.custom;
   if(change&&folderInfo.changed)note("New downloads will be saved to "+folderInfo.folder+".");
 }
@@ -291,7 +300,7 @@ async function load(){
   const seq=++revision, id=current, next=await msg("snapshot");if(seq!==revision||current!==id)return;
   const pageChanged=tabPage!==next.page;
   if(pageChanged){clearPreviews();tabPage=next.page;selected.clear();detailId=null;formKey="";dirty=false;if(view==="detail")changeView("library");}
-  state=next;$("#domain").textContent=next.site||"Current tab";
+  state=next;$("#domain").textContent=next.site||"Current tab";$("#domain").translate=!next.site;
   hist=await msg("history",{limit:200}).catch(()=>hist);if(seq!==revision)return;
   const count=state.jobs.filter(j=>["queued","checking","running","cancelling"].includes(j.phase)).length;$("#active-count").textContent=count?"("+count+")":"";
   if(next.focus?.nonce && next.focus.nonce!==nonce){nonce=next.focus.nonce;if(next.focus.id&&next.rows.some(r=>r.id===next.focus.id)){await openDetail(next.focus.id);return;}if(["library","playlist","downloads","settings"].includes(next.focus.view))changeView(next.focus.view);}
@@ -335,6 +344,14 @@ $("#share").onclick=()=>action(async()=>{
 });
 $("#prefs").onsubmit=e=>e.preventDefault();
 $("#prefs").addEventListener("change",()=>action(savePrefs));
+// Interface language: a Toolbelt preference ("hub/prefs", saved by the hub), kept out of ClipSaver's own settings.
+const language=$("#language"), showLanguage=p=>{language.value=HubI18n.languages.includes(p?.language)?p.language:"auto";};
+const readLanguage=()=>chrome.storage.local.get("hub/prefs").then(v=>showLanguage(v["hub/prefs"]));
+void readLanguage().catch(()=>{});
+language.onchange=()=>action(async()=>{
+  const r=await chrome.runtime.sendMessage({op:"hub.prefs",value:{language:language.value}});
+  if(!r?.ok){await readLanguage().catch(()=>{});throw Error(r?.error||"Update the extension and reload the tab.");}
+});
 $("#folder-pick").onclick=()=>action(()=>readFolder({pick:true}));
 $("#folder-reset").onclick=()=>action(()=>readFolder({set:""}));
 $("#shortcuts").onclick=()=>action(()=>msg("shortcuts"));
@@ -343,11 +360,11 @@ $("#paste-form").onsubmit=e=>{e.preventDefault();void action(async()=>{const inp
 $("#cover").onclick=()=>action(async()=>{const b=$("#cover");b.disabled=true;try{const out=await msg("thumb",{id:detailId});note("Thumbnail saved: "+out.name);}finally{b.disabled=false;}});
 $("#pause-site").onclick=()=>action(()=>toggleSite(state.site));
 $("#tools-info").addEventListener("toggle",()=>{if($("#tools-info").open)void action(async()=>{
-  const t=await msg("tools");$("#tools-facts").replaceChildren(...[["Extension",chrome.runtime.getManifest().version],["Local bridge",t.bridge||"Outdated: run INSTALL.cmd"],["yt-dlp",t.version],["Executable",t.yt],["FFmpeg",t.ffmpeg],...(t.js?[["Deno (YouTube)",t.js]]:[]),["Destination",t.folder]]
-    .flatMap(([k,v])=>[node("dt","",k),node("dd","",v)]));
+  const t=await msg("tools");$("#tools-facts").replaceChildren(...[["Extension",chrome.runtime.getManifest().version,true],["Local bridge",t.bridge||"Outdated: run INSTALL.cmd",!!t.bridge],["yt-dlp",t.version,true],["Executable",t.yt,true],["FFmpeg",t.ffmpeg,true],...(t.js?[["Deno (YouTube)",t.js,true]]:[]),["Destination",t.folder,true]]
+    .flatMap(([k,v,raw])=>[node("dt","",k),raw?verbatim("dd",v):node("dd","",v)]));
 });});
 $("#add-form").onsubmit=e=>{e.preventDefault();void action(async()=>{const r=await msg("addLink",{url:$("#post-url").value});$("#post-url").value="";await load();await openDetail(r.id);});};
-chrome.storage.onChanged.addListener((changes,area)=>{if(area==="session"||area==="local"&&(changes.preferences||changes.history))schedule();});
+chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&changes["hub/prefs"])showLanguage(changes["hub/prefs"].newValue);if(area==="session"||area==="local"&&(changes.preferences||changes.history))schedule();});
 chrome.tabs.onActivated.addListener(a=>{if(a.windowId===win)void action(active);});
 chrome.tabs.onUpdated.addListener((id,ch)=>{if(id===current && (ch.url||ch.status==="complete")){inspectedPage="";void action(active);}});
 // Warns when the bridge registered in Windows is older than the extension (e.g. INSTALL.cmd was run from an old package).

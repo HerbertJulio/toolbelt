@@ -1,5 +1,8 @@
 (() => {
   "use strict";
+  // Interface language (core/i18n.js), when loaded. The labels below stay in English: the pages translate them on screen.
+  const tr = (text, values) => globalThis.HubI18n ? HubI18n.t(text, values) : text.replace(/\{(\w+)\}/g, (all, name) => values && name in values ? values[name] : all);
+  const locale = () => globalThis.HubI18n?.locale() || "en-US";
   const modes = {full:"MP4 with audio", audio:"MP3", mute:"MP4 without audio"};
   const shortModes = {full:"Video", audio:"MP3 audio", mute:"No audio"};
   // The "context" position (right-click only) was removed in 4.1: anyone who had chosen it falls back to "auto".
@@ -119,7 +122,7 @@
     if (!Number.isFinite(n) || n <= 0) return "";
     const units = ["B","KB","MB","GB"]; let i = 0;
     while (n >= 1000 && i < units.length - 1) { n /= 1000; i++; }
-    return (n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)) + " " + units[i];
+    return (n >= 100 || i === 0 ? Math.round(n) : n.toLocaleString(locale(), {minimumFractionDigits:1, maximumFractionDigits:1})) + " " + units[i];
   }
   function qualityName(q) {
     if (!q) return "";
@@ -153,8 +156,9 @@
   function describeChoice(o, info) {
     if (!o) return "";
     const q = info?.qualities?.find(x => x.height === o.height);
-    const parts = [o.mode === "audio" ? "MP3" : o.mode === "mute" ? "MP4 without audio" : "MP4", o.mode === "audio" ? "" : q ? qualityName(q) : "best quality"];
-    if (o.clip?.start || o.clip?.end != null) parts.push("clip " + time(o.clip.start) + "–" + (o.clip.end == null ? "end" : time(o.clip.end)));
+    // Ends up inside longer messages ("Queued: …", "Default saved: …"), so it is translated here.
+    const parts = [o.mode === "audio" ? "MP3" : o.mode === "mute" ? tr("MP4 without audio") : "MP4", o.mode === "audio" ? "" : q ? qualityName(q) : tr("best quality")];
+    if (o.clip?.start || o.clip?.end != null) parts.push(tr("clip {start}–{end}", {start:time(o.clip.start), end:o.clip.end == null ? tr("end") : time(o.clip.end)}));
     return parts.filter(Boolean).join(" · ");
   }
   function sharedLink(target, options) {

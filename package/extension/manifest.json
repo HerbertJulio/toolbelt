@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Toolbelt",
-  "description": "Several apps in one extension, with automatic updates. First app: ClipSaver, a video downloader.",
-  "version": "6.0.0",
+  "description": "__MSG_extensionDescription__",
+  "default_locale": "en",
+  "version": "6.1.0",
   "minimum_chrome_version": "119",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuTcIN2wL9kjyQMGgR8xbCScvandkLJryAS79xBawCygogEo9HGsioWC3JGzx4+qha4u2E7TitTHTZdNfNGCpArfmYkN/KGGgEbXbVbn17eweJHZI7WSTx5PfcUrCwdztbcBMebXHA/+U8bVvTYszu2uxcDIcs1qf2E2ekrdlGX81uwZL+aDiH8Cd5zTzij3hd+/kmqs/ZZuUi5zcV/qM30PT5FGIUUTr36FSfqY2s849eJmqehdzlHR9pApTOoUardQCduR1OPpp7b9whcqqReWJ6+xJ+1jc0RWGut8FWh5Kfe36PoxwLEstyVb3gpyCLUeSWa+D7a1ACfJg8ZlQGwIDAQAB",
   "permissions": [
@@ -42,19 +43,19 @@
       "suggested_key": {
         "default": "Alt+Shift+S"
       },
-      "description": "Open Toolbelt"
+      "description": "__MSG_commandOpen__"
     },
     "download-video": {
       "suggested_key": {
         "default": "Alt+Shift+D"
       },
-      "description": "ClipSaver: download the video in focus with the default format"
+      "description": "__MSG_commandDownload__"
     },
     "video-options": {
       "suggested_key": {
         "default": "Alt+Shift+O"
       },
-      "description": "ClipSaver: open download options for the video in focus"
+      "description": "__MSG_commandOptions__"
     }
   },
   "background": {

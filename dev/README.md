@@ -14,9 +14,12 @@ The Chrome Web Store is not an option either: it rejects extensions that downloa
 package/                       what users get
   extension/                   the extension loaded in Chrome
     manifest.json              name Toolbelt, package version, permissions of every app
+    _locales/                  manifest description and shortcut names (follow Chrome's language)
     icon-*.png                 Toolbelt icon
     core/
       apps.js                  app registry (HUB_APPS)
+      i18n.js                  interface language (HubI18n), English text as the key
+      translations.js          core dictionary (Portuguese)
       background.js            service worker: enables/disables apps, page scripts, updates
       home.html/.css/.js       toolbar popup: app grid and Manage
       back-button.js           "All apps" button for each app's popup
@@ -50,6 +53,7 @@ dev/
   popup: "apps/notes/popup.html",     // opens when the app is tapped in the grid (optional)
   panel: "apps/notes/panel.html",     // Chrome side panel (optional)
   background: "apps/notes/background.js",  // service worker code (optional)
+  translations: "apps/notes/translations.js",  // dictionaries, see Translations (optional)
   content: [{                         // page scripts while enabled (optional)
     js: ["apps/notes/page.js"],
     matches: ["https://*/*"],
@@ -124,6 +128,18 @@ chrome.runtime.onMessage.addListener(m => {
 });
 ```
 
+### Translations
+
+The interface language is a Toolbelt setting (**Manage apps → Language**: Automatic, English or Português), stored in `hub/prefs.language`. `core/i18n.js` defines `HubI18n`. Code and HTML stay in English: English text is the key, and each app ships a dictionary.
+
+- **Dictionary**: `apps/<id>/translations.js` calls `HubI18n.add("pt", {"English text": "Texto em português"})`. Keys may hold placeholders: `"{n} notes"` matches `"3 notes"`. Point `translations` in `apps.js` at it: the service worker and the toolbar popup load it.
+- **Pages**: load `/core/i18n.js` and your `translations.js` before your scripts, then call `HubI18n.watch(document)`. Every text node and every `title`, `placeholder`, `aria-label` and `alt` is translated, also text added later, and again when the language changes.
+- **Page scripts**: list `core/i18n.js` and your `translations.js` first in `content.js`, then call `HubI18n.watch(root)` on your own UI roots only, never on the site's document.
+- **User and site text**: put `translate="no"` on elements that show titles, file names, paths or URLs.
+- **Text outside the DOM** (notifications, Chrome menus, `chrome.action` titles): use `HubI18n.t("Text {name}", {name})`. Rebuild it in `HubI18n.onChange(fn)`.
+- **Never read displayed text back** to decide something: the screen shows the translation. Keep the value in a variable.
+- `HubI18n.locale()` gives `"en-US"` or `"pt-BR"` for `toLocaleString` and `Intl`.
+
 ## Test in your Chrome
 
 The installed Toolbelt and the `package/extension` folder share the same key, so the same ID. Chrome does not load both in the same profile. To test changes:
@@ -158,7 +174,7 @@ For each version:
 python publish.py release --notes "What changed, in one or two sentences."
 ```
 
-The script checks the syntax of all JavaScript, builds `toolbelt-<version>.zip`, signs `catalog.json` and creates the `v<version>` Release in the `CATALOG` repository (in `host/updater.py`), marked as latest. Everyone with Toolbelt receives it within 3 hours, or right away with **Check for updates now**. The notes show up in **Manage apps → Updates**.
+The script checks the syntax of all JavaScript, builds `toolbelt-<version>.zip`, signs `catalog.json` and creates the `v<version>` Release in the `CATALOG` repository (in `host/updater.py`), marked as latest. Everyone with Toolbelt receives it at the next update check (every 3 hours by default, set in **Manage apps → Updates**), or right away with **Check for updates now**. The notes show up in **Manage apps → Updates**.
 
 With `--full`, the Release also carries `Toolbelt-<version>-installer.zip`, the whole package with the tools, for people who do not have Toolbelt yet. Use it when the installer or the tools change. `--target <branch>` tags a branch other than the default one.
 

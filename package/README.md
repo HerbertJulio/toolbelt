@@ -1,8 +1,13 @@
-# Toolbelt for Chrome · 6.0
+# Toolbelt for Chrome · 6.1
 
 Toolbelt is an extension that holds several apps. Click the Toolbelt icon in the Chrome toolbar to see the app grid, like Google's app launcher. You turn each app on or off in **Manage apps**, without installing another extension.
 
 The first app is **ClipSaver**: it downloads videos from YouTube, LinkedIn, TikTok, Instagram, Facebook and any site yt-dlp supports. A green **Download** button appears next to each video. Once the source is ready, the button shows the best quality, for example **Download 1080p**. One click opens the options: format, quality, trim and subtitles.
+
+## What's new in 6.1
+
+- **Portuguese or English**: **Manage apps → Language** switches every app between English and Portuguese, right away. **Automatic** follows Chrome's language. ClipSaver's **Settings** tab has the same option.
+- **Update interval**: **Manage apps → Updates → Check for updates** sets how often Toolbelt looks for a new version: every hour, every 3, 6 or 12 hours, or once a day.
 
 ## What's new in 6.0
 
@@ -29,13 +34,13 @@ Everything goes into **%LOCALAPPDATA%\Programs\Toolbelt**, the program folder. I
 
 **Coming from an earlier version** (4.x or 5.x): run **INSTALL.cmd** from this package once. The extension notices the new version and reloads itself within a minute, when you switch tabs in Chrome. Settings, history and your download folder are kept.
 
-**After that, nothing to do.** Toolbelt checks for a new version when Chrome starts and every 3 hours. When it finds one:
+**After that, nothing to do.** Toolbelt checks for a new version when Chrome starts and every 3 hours (change it in **Manage apps → Updates**). When it finds one:
 
 1. It downloads the new package and checks its digital signature and SHA-256 checksum. A modified package, or one from somewhere else, is refused.
 2. It swaps the files in the program folder and keeps the previous version. If something fails midway, the previous version comes back.
 3. It reloads the extension when you switch tabs. If a download is running, it waits for it to finish.
 
-**Manage apps → Updates** shows the status, the release notes of the latest version, the **Check for updates now** button and the **Update automatically** switch. With the switch off, Toolbelt does not check on its own: a new version only arrives when you click **Check for updates now**.
+**Manage apps → Updates** shows the status, the release notes of the latest version, the **Check for updates now** button, the **Update automatically** switch and how often to check. With the switch off, Toolbelt does not check on its own: a new version only arrives when you click **Check for updates now**.
 
 The yt-dlp in the program folder also updates itself every two days, and sooner when a site stops working.
 
@@ -49,6 +54,7 @@ Open Toolbelt and click **Manage apps** in the footer, or the settings icon at t
 
 - **Apps**: each app's switch turns the app on or off. A turned-off app leaves the grid and stops acting on pages. It shows up again in the grid's **More apps** tile.
 - **Updates**: see **Updates** above.
+- **Language**: **English**, **Português** or **Automatic** (Chrome's language). It applies to every app right away.
 - **Open the last app directly**: the icon skips the grid and opens the last app you used. The four-squares button inside the app always goes back to the grid.
 
 ## ClipSaver: download from the page

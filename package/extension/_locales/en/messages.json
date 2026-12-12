@@ -1,0 +1,14 @@
+{
+  "extensionDescription": {
+    "message": "Several apps in one extension, with automatic updates. First app: ClipSaver, a video downloader."
+  },
+  "commandOpen": {
+    "message": "Open Toolbelt"
+  },
+  "commandDownload": {
+    "message": "ClipSaver: download the video in focus with the default format"
+  },
+  "commandOptions": {
+    "message": "ClipSaver: open download options for the video in focus"
+  }
+}

@@ -23,6 +23,10 @@ const rowStore=r=>session.set({["media/"+r.id]:r});
 const jobStore=j=>session.set({["download/"+j.id]:j});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const identityOf=r=>F.identity(r.share||r.url||r.sources?.[0]?.url||"");
+// Interface language (core/i18n.js). Text sent to the pages stays in English (the pages translate it on screen);
+// text that Chrome shows by itself (context menu, notifications, toolbar tooltip) and default titles are translated here.
+const I18N=globalThis.HubI18n;
+const tr=(text,values)=>I18N?I18N.t(text,values):String(text).replace(/\{(\w+)\}/g,(all,name)=>values&&name in values?values[name]:all);
 function best(info){
   if(!info)return "";
   const q=info.qualities?.find(x=>x.sound)||info.qualities?.[0]||(info.height?{height:info.height,width:info.width}:null);
@@ -268,7 +272,7 @@ function cleanInput(d){
   const num=n=>Number.isFinite(n)&&n>0?n:0;
   const raw=d.hint?.poster||"";
   const poster=R.publicUrl(raw)||(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]{24,23000}$/.test(raw)?raw:"");
-  return {sources,hint:{title:String(d.hint?.title||"Page video").slice(0,180),width:num(d.hint?.width),
+  return {sources,hint:{title:String(d.hint?.title||tr("Page video")).slice(0,180),width:num(d.hint?.width),
       height:num(d.hint?.height),duration:num(d.hint?.duration),poster,itemIndex:num(d.hint?.itemIndex)},share:R.cleanShare(d.share||"")};
 }
 async function register(m,s,tab){
@@ -326,9 +330,9 @@ function notify(j){
   if(!preferences.notify || !chrome.notifications || j.phase==="cancelled")return;
   const ok=j.phase==="done";
   chrome.notifications.create("job/"+j.id,{type:"basic",iconUrl:Hub.url(ok?"apps/clipsaver/icon-128.png":"apps/clipsaver/downloading-128.png"),priority:0,
-    title:ok?"Download complete":"Download failed",
-    message:(j.title||"Video").slice(0,120)+"\n"+(ok?(j.file?.name||"File saved"):(j.stage||"Failed")).slice(0,160),
-    buttons:ok&&j.file?.receipt?[{title:"Open"},{title:"Show in folder"}]:[]}).catch?.(()=>{});
+    title:tr(ok?"Download complete":"Download failed"),
+    message:(j.title||tr("Video")).slice(0,120)+"\n"+(ok?(j.file?.name||tr("File saved")):tr(j.stage||"Failed")).slice(0,160),
+    buttons:ok&&j.file?.receipt?[{title:tr("Open")},{title:tr("Show in folder")}]:[]}).catch?.(()=>{});
 }
 async function runJob(j){
   const controller=new AbortController(),signal=controller.signal;owners.set(j.id,controller);
@@ -539,15 +543,24 @@ async function downloadLink(raw,tab,title){
 // the site's menu and Chrome's menu appear as usual, and these items only act when chosen.
 const menuIds={video:"sc-download-video",link:"sc-download-link"};
 const quiet=()=>void chrome.runtime.lastError;
-function createMenus(){
-  chrome.contextMenus.create({id:menuIds.video,title:"Download this video with ClipSaver",contexts:["video"],documentUrlPatterns:["https://*/*","http://*/*"],targetUrlPatterns:["https://*/*","http://*/*"]},quiet);
-  chrome.contextMenus.create({id:menuIds.link,title:"Download video from this link with ClipSaver",contexts:["link"],targetUrlPatterns:["https://*/*","http://*/*"]},quiet);
+const menuTitles=()=>({[menuIds.video]:tr("Download this video with ClipSaver"),[menuIds.link]:tr("Download video from this link with ClipSaver")});
+async function createMenus(){
+  await I18N?.ready; // the titles are created in the stored interface language
+  if(!Hub.isEnabled(APP))return;
+  const titles=menuTitles();
+  chrome.contextMenus.create({id:menuIds.video,title:titles[menuIds.video],contexts:["video"],documentUrlPatterns:["https://*/*","http://*/*"],targetUrlPatterns:["https://*/*","http://*/*"]},quiet);
+  chrome.contextMenus.create({id:menuIds.link,title:titles[menuIds.link],contexts:["link"],targetUrlPatterns:["https://*/*","http://*/*"]},quiet);
 }
 function removeMenus(){for(const id of Object.values(menuIds))chrome.contextMenus.remove(id,quiet);}
+// The menu items outlive the service worker: give them the current language at startup and whenever it changes
+// (an item that does not exist, because the app is off, only sets lastError). The toolbar tooltip follows too.
+function retitleMenus(){for(const [id,title] of Object.entries(menuTitles()))chrome.contextMenus.update(id,{title},quiet);}
+void Promise.resolve(I18N?.ready).then(retitleMenus);
+I18N?.onChange(()=>{retitleMenus();indicator.refresh();});
 // The Toolbelt core calls these hooks when the extension is installed and when the app is enabled or disabled in Apps.
 // The core itself registers and unregisters the page scripts.
 Hub.register(APP,{
-  enable(){createMenus();indicator.refresh();},
+  enable(){indicator.refresh();return createMenus();},
   disable(){removeMenus();void initialized.then(async()=>{for(const tab of new Set([...rows.values()].map(r=>r.tab)))await clearTab(tab);indicator.refresh();});},
   busy:()=>[...jobs.values()].some(j=>busy.includes(j.phase))
 });
@@ -561,7 +574,7 @@ async function readPlaylist(tab,raw){
   let s=playlists.get(tab);
   if(s?.phase==="reading" && s.url===url)return playlistHead(s);
   readers.get(tab)?.abort();
-  if(!s || s.url!==url || s.phase==="complete")s={tab,url,title:"YouTube playlist",items:[],skipped:0,duplicates:0,next:1,rev:0};
+  if(!s || s.url!==url || s.phase==="complete")s={tab,url,title:tr("YouTube playlist"),items:[],skipped:0,duplicates:0,next:1,rev:0};
   s.phase="reading";s.error="";playlists.set(tab,s);
   const controller=new AbortController();readers.set(tab,controller);await storePlaylist(s);
   const seen=new Set(s.items.map(x=>x.videoId));
@@ -639,8 +652,8 @@ chrome.contextMenus.onClicked.addListener((info,tab)=>{
   void initialized.then(async()=>{
     if(!tab || R.meeting(tab.url) || !Hub.isEnabled(APP))return;
     if(info.menuItemId===menuIds.video)return openNativeMenu(info,tab);
-    if(info.menuItemId===menuIds.link){const out=await downloadLink(info.linkUrl,tab.id,info.selectionText||"");alert("Queued: "+(out.title||"video from link"));}
-  }).catch(e=>alert(e.message));
+    if(info.menuItemId===menuIds.link){const out=await downloadLink(info.linkUrl,tab.id,info.selectionText||"");alert(tr("Queued: {item}",{item:out.title||tr("video from link")}));}
+  }).catch(e=>alert(tr(e.message)));
 });
 chrome.commands?.onCommand.addListener((command,tab)=>{
   if(!["download-video","video-options"].includes(command))return;
@@ -656,12 +669,12 @@ chrome.commands?.onCommand.addListener((command,tab)=>{
       }
     }
     if(command==="video-options"){const a=await showInTab(t,{op:"showInline",from:"toolbar"});if(!a?.opened)throw Error("No video found in this tab.");}
-  }).catch(e=>alert(e.message));
+  }).catch(e=>alert(tr(e.message)));
 });
 chrome.notifications?.onButtonClicked.addListener((id,button)=>{
   if(!id.startsWith("job/"))return;
   const receipt=findReceipt(id.slice(4));if(!receipt)return;
-  void native({op:button===0?"open":"reveal",receipt}).catch(e=>alert(e.message));
+  void native({op:button===0?"open":"reveal",receipt}).catch(e=>alert(tr(e.message)));
   chrome.notifications.clear(id);
 });
 chrome.notifications?.onClicked.addListener(id=>{
@@ -812,7 +825,7 @@ async function handle(m,s){
   await initialized;
   const ui=isUI(s),popup=isPopup(s),trusted=ui||popup;
   if(m.op==="tools" && trusted)return native({op:"tools"});
-  if(m.op==="folder" && trusted)return native({op:"folder",...(typeof m.set==="string"?{set:m.set}:{}),pick:m.pick===true});
+  if(m.op==="folder" && trusted)return native({op:"folder",...(typeof m.set==="string"?{set:m.set}:{}),pick:m.pick===true,title:tr("ClipSaver: where to save videos")});
   if(m.op==="history" && trusted)return history.slice(0,Number(m.limit)||200).map(historyView);
   if(m.op==="historyClear" && trusted){
     // Removes it from the list only: the downloaded file stays in the folder.
@@ -878,7 +891,7 @@ async function handle(m,s){
   if(m.op==="addLink" && ui){
     const url=F.post(m.url)||R.publicUrl(m.url);
     if(!url)throw Error("Paste an address that starts with https://.");
-    const result=await register({visible:false,data:{items:[{url,kind:F.post(url)?"post":"page"}],share:R.cleanShare(url),referer:page,hint:{title:"Added link"}}},
+    const result=await register({visible:false,data:{items:[{url,kind:F.post(url)?"post":"page"}],share:R.cleanShare(url),referer:page,hint:{title:tr("Added link")}}},
       {url:page,documentId:"sidepanel"},tab);
     if(!result.row)throw Error("This address cannot be used in this tab. Use Paste link from the extension icon.");
     const r=rows.get(result.row.id);await verify(r,{manual:true});return card(r);

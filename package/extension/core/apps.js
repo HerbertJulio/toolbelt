@@ -9,6 +9,8 @@
 //   panel             Chrome side panel page (optional)
 //   background        service worker script of the app (optional); it gets the global Hub object
 //   content           page scripts injected while the app is enabled (chrome.scripting.registerContentScripts format)
+//   translations      script with the app's dictionaries, HubI18n.add("pt", {...}) (optional). Loaded by the service
+//                     worker and the toolbar popup; app pages and page scripts load it themselves. See core/i18n.js.
 //
 // Messages: all apps share the same chrome.runtime.onMessage. Use "op" names prefixed with the app id;
 // ops starting with "hub." belong to the core.
@@ -17,14 +19,15 @@ globalThis.HUB_APPS = Object.freeze([
     id: "clipsaver",
     name: "ClipSaver",
     description: "Download videos from YouTube, Instagram, TikTok, Facebook, LinkedIn and thousands of other sites.",
-    version: "6.0.0",
+    version: "6.1.0",
     icon: "apps/clipsaver/icon-128.png",
     enabledByDefault: true,
     popup: "apps/clipsaver/popup.html",
     panel: "apps/clipsaver/sidepanel.html",
     background: "apps/clipsaver/background.js",
+    translations: "apps/clipsaver/translations.js",
     content: [{
-      js: ["sources.js", "rules.js", "platforms.js", "menu.js", "player.js"].map(f => "apps/clipsaver/" + f),
+      js: ["core/i18n.js", ...["translations.js", "sources.js", "rules.js", "platforms.js", "menu.js", "player.js"].map(f => "apps/clipsaver/" + f)],
       matches: ["http://*/*", "https://*/*"],
       excludeMatches: ["*://meet.google.com/*", "*://*.meet.google.com/*", "*://teams.microsoft.com/*", "*://teams.live.com/*",
         "*://teams.cloud.microsoft/*", "*://meet.jit.si/*"],

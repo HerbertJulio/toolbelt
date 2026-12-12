@@ -1,14 +1,18 @@
 "use strict";
 // Toolbelt service worker. Enables and disables apps, registers each app's page scripts,
 // serves the toolbar popup and runs the automatic updates. Apps run inside this same worker.
-importScripts("/core/apps.js");
+importScripts("/core/apps.js", "/core/i18n.js", "/core/translations.js");
+for (const app of HUB_APPS) if (app.translations) { try { importScripts("/" + app.translations); } catch (e) { console.error("Toolbelt: translations of " + app.id, e); } }
 
 globalThis.Hub = (() => {
   const local = chrome.storage.local, nativeHost = "app.toolbelt.bridge";
   const apps = new Map(HUB_APPS.map(a => [a.id, a])), hooks = new Map();
   const enabled = Object.fromEntries(HUB_APPS.map(a => [a.id, a.enabledByDefault === true]));
-  let prefs = {autoUpdate:true, openLast:false, last:""}, update = null;
-  const cleanPrefs = (v = {}) => ({autoUpdate:v.autoUpdate !== false, openLast:v.openLast === true, last:apps.has(v.last) ? v.last : ""});
+  // updateEvery: minutes between automatic update checks. language: "auto" (browser language), "en" or "pt".
+  const UPDATE_EVERY = [60, 180, 360, 720, 1440], LANGUAGES = ["auto", ...HubI18n.languages];
+  let prefs = {autoUpdate:true, updateEvery:180, openLast:false, last:"", language:"auto"}, update = null;
+  const cleanPrefs = (v = {}) => ({autoUpdate:v.autoUpdate !== false, updateEvery:UPDATE_EVERY.includes(v.updateEvery) ? v.updateEvery : 180,
+    openLast:v.openLast === true, last:apps.has(v.last) ? v.last : "", language:LANGUAGES.includes(v.language) ? v.language : "auto"});
   const ready = local.get(["hub/apps", "hub/prefs", "hub/update"]).then(v => {
     const saved = v["hub/apps"] || {};
     for (const id of apps.keys()) if (typeof saved[id] === "boolean") enabled[id] = saved[id];
@@ -123,7 +127,7 @@ globalThis.Hub = (() => {
     await ready;
     if (!force && !prefs.autoUpdate) return update;
     let r;
-    try { r = {...await callBridge({op:"hub.update", force, apply:true}), error:""}; }
+    try { r = {...await callBridge({op:"hub.update", force, apply:true, every:prefs.updateEvery}), error:""}; }
     catch (e) {
       // A bridge from an older version has no "hub.update": only the new installer fixes that.
       const error = e.message === "Unknown operation." ?"The local bridge is outdated. Run INSTALL.cmd from the new package once." : e.message;
@@ -133,6 +137,14 @@ globalThis.Hub = (() => {
     await local.set({"hub/update":r});
     if (r.state === "updated") void reloadIfNeeded(true);
     return r;
+  }
+
+  // The alarm follows the chosen interval; changing the interval starts a new period from now.
+  async function scheduleChecks(restart = false) {
+    await ready;
+    const alarm = await chrome.alarms.get("hub-update-check");
+    if (!restart && alarm?.periodInMinutes === prefs.updateEvery) return;
+    await chrome.alarms.create("hub-update-check", {delayInMinutes:restart ? prefs.updateEvery : 3, periodInMinutes:prefs.updateEvery});
   }
 
   // ---------- Toolbar popup ----------
@@ -146,10 +158,11 @@ globalThis.Hub = (() => {
   }
   async function savePrefs(value) {
     await ready;
-    const before = prefs.autoUpdate;
+    const before = prefs;
     prefs = cleanPrefs({...prefs, ...value});
     await local.set({"hub/prefs":prefs});
-    if (prefs.autoUpdate && !before) void checkUpdate();
+    if (prefs.updateEvery !== before.updateEvery) await scheduleChecks(true);
+    if (prefs.autoUpdate && !before.autoUpdate) void checkUpdate();
     return prefs;
   }
   function openPanel(id, windowId) {
@@ -191,7 +204,7 @@ globalThis.Hub = (() => {
     if (a.name === "hub-update-check") void checkUpdate();
     if (a.name === "hub-reload") void reloadIfNeeded(true);
   });
-  void chrome.alarms.get("hub-update-check").then(a => { if (!a) chrome.alarms.create("hub-update-check", {delayInMinutes:3, periodInMinutes:180}); });
+  void scheduleChecks().catch(() => {});
   chrome.tabs.onActivated.addListener(() => void reloadIfNeeded());
   chrome.windows.onFocusChanged.addListener(() => void reloadIfNeeded());
   setTimeout(() => void reloadIfNeeded(), 5000);
