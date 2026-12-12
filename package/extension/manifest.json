@@ -1,0 +1,80 @@
+{
+  "manifest_version": 3,
+  "name": "Toolbelt",
+  "description": "Several apps in one extension, with automatic updates. First app: ClipSaver, a video downloader.",
+  "version": "6.0.0",
+  "minimum_chrome_version": "119",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuTcIN2wL9kjyQMGgR8xbCScvandkLJryAS79xBawCygogEo9HGsioWC3JGzx4+qha4u2E7TitTHTZdNfNGCpArfmYkN/KGGgEbXbVbn17eweJHZI7WSTx5PfcUrCwdztbcBMebXHA/+U8bVvTYszu2uxcDIcs1qf2E2ekrdlGX81uwZL+aDiH8Cd5zTzij3hd+/kmqs/ZZuUi5zcV/qM30PT5FGIUUTr36FSfqY2s849eJmqehdzlHR9pApTOoUardQCduR1OPpp7b9whcqqReWJ6+xJ+1jc0RWGut8FWh5Kfe36PoxwLEstyVb3gpyCLUeSWa+D7a1ACfJg8ZlQGwIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "storage",
+    "alarms",
+    "activeTab",
+    "webRequest",
+    "sidePanel",
+    "contextMenus",
+    "scripting",
+    "notifications",
+    "cookies"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "icons": {
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  },
+  "action": {
+    "default_title": "Toolbelt",
+    "default_icon": {
+      "16": "icon-16.png",
+      "32": "icon-32.png",
+      "48": "icon-48.png",
+      "128": "icon-128.png"
+    },
+    "default_popup": "core/home.html"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Open Toolbelt"
+    },
+    "download-video": {
+      "suggested_key": {
+        "default": "Alt+Shift+D"
+      },
+      "description": "ClipSaver: download the video in focus with the default format"
+    },
+    "video-options": {
+      "suggested_key": {
+        "default": "Alt+Shift+O"
+      },
+      "description": "ClipSaver: open download options for the video in focus"
+    }
+  },
+  "background": {
+    "service_worker": "core/background.js"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icon-48.png"
+      ],
+      "matches": [
+        "file:///*"
+      ]
+    }
+  ],
+  "side_panel": {
+    "default_path": "apps/clipsaver/sidepanel.html"
+  },
+  "incognito": "split",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; img-src 'self' https: http: data:; media-src 'self' blob:; base-uri 'none'"
+  }
+}
