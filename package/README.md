@@ -1,4 +1,4 @@
-# Toolbelt for Chrome · 6.2
+# Toolbelt for Chrome · 6.3
 
 Toolbelt is an extension that holds several apps. Click the Toolbelt icon in the Chrome toolbar to see the app grid, like Google's app launcher. You turn each app on or off in **Manage apps**, without installing another extension.
 
@@ -12,11 +12,17 @@ The apps:
 - **SiteClock** shows the time you spend on each site.
 - **PopOut** floats the video of the page in a small window that stays on top of other programs.
 
+## What's new in 6.3
+
+- **PopOut** (new app): floats the video of the page in a window that stays on top of other programs, even games. Click PopOut in Toolbelt, press **Alt+Shift+F**, or right-click the video.
+- **PriceTrail**: shows the same product in other stores (KaBuM, Amazon, Pichau, Terabyte, Magazine Luiza, Americanas, Carrefour, Fast Shop) and similar products at a similar price, and fills in older prices from the Internet Archive on the first visit.
+- **For contributors**: a guide to add apps through pull requests (CONTRIBUTING.md) and an automatic security check on every pull request.
+
 ## What's new in 6.2
 
 Five new apps. Each one has its own section below.
 
-- **PriceTrail**: price history on product pages (with older prices from the Internet Archive), a fair-price verdict, a warning when a "was" price never existed, the same product's price in other stores, and an alert when a followed product gets cheaper.
+- **PriceTrail**: price history on product pages, a fair-price verdict, a warning when a "was" price never existed, and an alert when a followed product gets cheaper.
 - **Briefing**: news on your topics from the main outlets, with a daily summary.
 - **ShopCheck**: checks a store before you buy: how old the site is, the company's CNPJ at Receita Federal, and addresses that imitate big brands.
 - **Renewals**: subscriptions and free trials in one list, the monthly total and a reminder before each charge.

@@ -43,7 +43,7 @@ globalThis.HUB_APPS = Object.freeze([
     id: "pricetrail",
     name: "PriceTrail",
     description: "Price history and a fair-price verdict on product pages, with an alert when the price drops.",
-    version: "1.0.0",
+    version: "1.1.0",
     icon: "apps/pricetrail/icon-128.png",
     enabledByDefault: true,
     popup: "apps/pricetrail/popup.html",
