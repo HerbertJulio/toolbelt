@@ -28,7 +28,7 @@
   <footer id="bulk"><button id="batch-selected" class="primary">Download selected</button><button id="batch-all">Download all</button></footer>
 </section>
 <section id="detail" hidden>
-  <button class="link" id="back">← Back to list</button><h2 id="dt-title"></h2><p id="dt-meta" class="muted"></p>
+  <button class="link" id="back">← Back to list</button><h2 id="dt-title" translate="no"></h2><p id="dt-meta" class="muted"></p>
   <div id="dt-status" class="state"></div><p id="dt-error" class="muted"></p><button id="verify" class="link">Check again</button>
   <form id="options" class="stack" hidden>
     <div class="grid"><label>Save as<select id="mode"></select></label><label id="quality-label">Resolution<select id="quality"></select></label></div>
@@ -55,6 +55,7 @@
   <form id="paste-form" class="paste"><input id="paste-url" type="url" placeholder="Paste a video link to download" aria-label="Video link" autocomplete="off" spellcheck="false"><button class="primary">Download</button></form>
   <div id="queue"></div><div class="between"><button id="jobs-more" class="link" hidden>Show more downloads</button><button id="clear-history" class="link" hidden>Clear finished</button></div></section>
 <section id="settings" hidden><h2>Settings</h2>
+  <label id="language-line">Language<select id="language"><option value="auto">Automatic (browser language)</option><option value="en" translate="no">English</option><option value="pt" translate="no">Português</option></select></label>
   <form id="prefs" class="stack">
     <h3>Default download</h3>
     <div class="grid"><label>Format<select name="mode"><option value="full">MP4 with audio</option><option value="audio">MP3 (audio only)</option><option value="mute">MP4 without audio</option></select></label>
@@ -82,5 +83,5 @@
   <details id="tools-info"><summary>Tools installed on Windows</summary><dl id="tools-facts"></dl></details>
 </section>
 </main>
-<script src="sources.js"></script><script src="rules.js"></script><script src="sidepanel.js"></script><script src="advanced-panel.js"></script>
+<script src="/core/i18n.js"></script><script src="/apps/clipsaver/translations.js"></script><script src="sources.js"></script><script src="rules.js"></script><script src="sidepanel.js"></script><script src="advanced-panel.js"></script>
 </body></html>

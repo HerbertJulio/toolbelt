@@ -2,7 +2,14 @@
 // Toolbelt toolbar popup: the app grid (like Google's app launcher), enabling/disabling apps, and updates.
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
-let state = null, view = "grid", windowId = null, noteTimer = 0;
+let state = null, view = "grid", windowId = null, noteTimer = 0, noteText = "";
+
+// Interface language: this page and every app's dictionary (app names, descriptions, messages).
+HubI18n.watch(document);
+for (const app of HUB_APPS) {
+  if (!app.translations) continue;
+  const script = document.createElement("script"); script.src = "/" + app.translations; document.head.append(script);
+}
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 async function ask(op, extra = {}) {
@@ -12,8 +19,9 @@ async function ask(op, extra = {}) {
 }
 function note(text, bad = false) {
   clearTimeout(noteTimer);
-  const n = $("#note"); n.textContent = text || ""; n.className = bad ? "bad" : "";
-  if (text && !bad) noteTimer = setTimeout(() => { if (n.textContent === text) n.textContent = ""; }, 6000);
+  const n = $("#note"); noteText = text || ""; n.textContent = noteText; n.className = bad ? "bad" : "";
+  // Compare with what was set, not with the screen: the screen shows the translated text.
+  if (text && !bad) noteTimer = setTimeout(() => { if (noteText === text) { noteText = ""; n.textContent = ""; } }, 6000);
 }
 const fail = e => note(e?.message || String(e), true);
 function ago(ms) {
@@ -105,13 +113,18 @@ function drawUpdates() {
   s.className = "status"; s.replaceChildren();
   if (state.pending) s.append(el("b", null, "Version " + state.pending + " downloaded."), " It goes live on its own when no download is running.");
   else if (u.error) { s.classList.add("bad"); s.textContent = "Could not check for updates: " + u.error; }
-  else if (u.state === "updated" && u.available === v) s.append(el("b", null, "Updated to version " + v), " " + ago(u.checkedAt) + ".");
+  else if (u.state === "updated" && u.available === v) s.append(el("b", null, "Updated to version " + v + "."), " Checked " + ago(u.checkedAt) + ".");
   else if (u.checkedAt) s.append(el("b", null, "Up to date."), " Version " + v + ", checked " + ago(u.checkedAt) + ".");
   else s.textContent = "Version " + v + ". Not checked for updates yet.";
   const showNotes = u.state === "updated" && u.notes && [v, state.pending].includes(u.available);
   $("#release-notes").hidden = !showNotes;
-  if (showNotes) $("#release-notes").textContent = "What's new in " + u.available + ":\n" + u.notes;
+  if (showNotes) {
+    const text = el("span", null, "\n" + u.notes); text.translate = false; // release notes are published in English
+    $("#release-notes").replaceChildren(el("b", null, "What's new in " + u.available + ":"), text);
+  }
   $("#restart").hidden = !state.pending;
+  $("#update-every").value = String(state.prefs.updateEvery); $("#update-every").disabled = !state.prefs.autoUpdate;
+  $("#language").value = state.prefs.language;
 }
 function drawFooter() {
   const f = $("#footer"); f.replaceChildren(el("span", null, "Toolbelt " + state.version));
@@ -138,13 +151,24 @@ function show(which) {
 $("#open-manage").addEventListener("click", () => show("manage"));
 $("#back").addEventListener("click", () => show("grid"));
 $("#auto-update").addEventListener("change", e => {
-  ask("prefs", {value:{autoUpdate:e.target.checked}}).then(p => { state.prefs = p; note(p.autoUpdate ? "Automatic updates on." : "Automatic updates off."); }, err => { e.target.checked = !e.target.checked; fail(err); });
+  ask("prefs", {value:{autoUpdate:e.target.checked}}).then(p => {
+    state.prefs = p; $("#update-every").disabled = !p.autoUpdate; note(p.autoUpdate ? "Automatic updates on." : "Automatic updates off.");
+  }, err => { e.target.checked = !e.target.checked; fail(err); });
+});
+$("#update-every").addEventListener("change", e => {
+  const before = String(state.prefs.updateEvery);
+  ask("prefs", {value:{updateEvery:Number(e.target.value)}}).then(p => { state.prefs = p; note("Saved."); }, err => { e.target.value = before; fail(err); });
+});
+// The page switches language by itself: HubI18n follows the stored choice.
+$("#language").addEventListener("change", e => {
+  const before = state.prefs.language;
+  ask("prefs", {value:{language:e.target.value}}).then(p => { state.prefs = p; }, err => { e.target.value = before; fail(err); });
 });
 $("#open-last").addEventListener("change", e => {
   ask("prefs", {value:{openLast:e.target.checked}}).then(p => { state.prefs = p; }, err => { e.target.checked = !e.target.checked; fail(err); });
 });
 $("#check-now").addEventListener("click", async () => {
-  const b = $("#check-now"); b.disabled = true; b.textContent = "Checking…"; note("");
+  const b = $("#check-now"); b.disabled = true; b.textContent = "Checking for updates…"; note("");
   try {
     const r = await ask("checkUpdate");
     state = await ask("state");

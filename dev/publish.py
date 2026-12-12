@@ -1,4 +1,4 @@
-"""Publish a new Toolbelt version. Everyone who has Toolbelt installed receives it on their own within 3 hours.
+"""Publish a new Toolbelt version. Everyone who has Toolbelt installed receives it on their own at the next update check (every 3 hours by default).
 
 Usage (from the dev folder):
   python publish.py key                       create the signing key (once, on this computer)
@@ -176,7 +176,7 @@ def cmd_release(args):
     if subprocess.run(command).returncode:
         die("gh could not create the Release. See the message above.")
     print(f"\n  Published: https://github.com/{repo}/releases/tag/v{version}")
-    print("  Everyone with Toolbelt receives it within 3 hours (or right away via Manage > Check for updates now).")
+    print("  Everyone with Toolbelt receives it at the next update check (every 3 hours by default), or right away via Manage > Check for updates now.")
 
 
 def main():

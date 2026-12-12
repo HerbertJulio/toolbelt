@@ -46,11 +46,11 @@
     $("#pl-library").hidden=!p?.items.length;
     if(!p){$("#pl-info").textContent="";list.replaceChildren();return;}
     const status={reading:"Loading playlist…",complete:"Finished loading",paused:"Loading paused",failed:"Loading failed"};
-    $("#pl-info").textContent=[p.title,status[p.phase],p.available+" available",p.skipped?p.skipped+" unavailable":"",p.duplicates?p.duplicates+(p.duplicates===1?" duplicate":" duplicates"):"",p.error].filter(Boolean).join(" · ");
+    $("#pl-info").replaceChildren(...dots([p.title&&verbatim("span",p.title),status[p.phase],p.available+" available",p.skipped?p.skipped+" unavailable":"",p.duplicates?p.duplicates+(p.duplicates===1?" duplicate":" duplicates"):"",p.error]));
     const filter=query.value.trim().toLocaleLowerCase("en-US");
     matches=p.items.filter(v=>!filter||v.title.toLocaleLowerCase("en-US").includes(filter));
     const visible=matches.slice(0,limit).map(v=>{
-      const row=node("label","pl-item"),box=node("input"),title=node("span","",v.title);
+      const row=node("label","pl-item"),box=node("input"),title=verbatim("span",v.title);
       box.type="checkbox";box.checked=picked.has(v.videoId);
       box.onchange=()=>{if(box.checked)picked.add(v.videoId);else picked.delete(v.videoId);selection();};
       row.append(box,node("small","",String(v.number)),title);return row;
@@ -85,7 +85,7 @@
     queueing=true;selection();
     try{
       const out=await msg("playlistQueue",{url:catalogue.url,all,ids:all?[]:[...picked],numbered:$("#pl-number").checked});
-      note(out.added.length+" queued."+(out.skipped.length?" "+out.skipped.length+" unavailable. "+out.skipped[0].error:""),!!out.skipped.length);
+      note(out.skipped.length?[out.added.length+" queued. "+out.skipped.length+" unavailable."," ",out.skipped[0].error]:out.added.length+" queued.",!!out.skipped.length);
       if(out.added.length){changeView("downloads");await load();}
     }finally{queueing=false;selection();}
   }

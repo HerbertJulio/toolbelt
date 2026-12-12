@@ -10,6 +10,8 @@
   }
 
   const on = (host, domain) => host === domain || host.endsWith("." + domain);
+  // Fallback titles are shown to the user, so they follow the interface language (core/i18n.js) when it is loaded.
+  const tr = text => globalThis.HubI18n ? HubI18n.t(text) : text;
 
   function taggedPost(video,site) {
     const selectors={
@@ -220,7 +222,7 @@
     if (!permalink && !direct) return null;
     const source = permalink || url;
     return {items:[{url:source,kind:permalink?"post":"player"}],share:R.cleanShare(source),referer:url,
-      hint:{title:hint.title || (network(new URL(source).hostname)==="instagram" ? "Instagram video" : "Video from this tab"),poster:hint.poster || "",
+      hint:{title:hint.title || tr(network(new URL(source).hostname)==="instagram" ? "Instagram video" : "Video from this tab"),poster:hint.poster || "",
         itemIndex:network(new URL(source).hostname)==="instagram"?Number(new URL(url).searchParams.get("img_index"))||0:0}};
   }
 
@@ -343,7 +345,7 @@
       }
     }
     if (!items.length) return null;
-    const hint={title:(video.getAttribute("aria-label") || video.getAttribute("title") || ((primary || count<=1) && document.title) || "Video on this page").slice(0,160),
+    const hint={title:(video.getAttribute("aria-label") || video.getAttribute("title") || ((primary || count<=1) && document.title) || tr("Video on this page")).slice(0,160),
       width:video.videoWidth || 0,height:video.videoHeight || 0,duration,poster:http(video.poster, document.baseURI) ||
         (pagePost && (primary || count<=1) && http(document.querySelector('meta[property="og:image"]')?.content,document.baseURI)) || ""};
     const share=(!multiCard && R.cleanShare(socialPost)) || (!site && count<=1 && R.cleanShare(address))

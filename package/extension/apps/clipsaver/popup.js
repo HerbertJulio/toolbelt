@@ -1,5 +1,6 @@
 "use strict";
 // Popup window: the tab's videos, pasted link, default format and downloads in progress.
+HubI18n.watch(document);
 const R=VideoRules, $=s=>document.querySelector(s);
 const ACTIVE=["queued","checking","running","cancelling"], FINISHED=["done","failed","cancelled"];
 const rank={ready:0,checking:1,found:2,failed:3};
@@ -20,6 +21,10 @@ function icon(name,size=16,width=2){
   p.setAttribute("d",ICONS[name]);s.append(p);return s;
 }
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+// Text from sites or the user (titles, file names, site names): never translated.
+function verbatim(tag,text){const e=el(tag,null,text);e.translate=false;return e;}
+// Separate text nodes joined by " · ", so each part is translated on its own.
+const dots=list=>list.filter(Boolean).flatMap((x,i)=>i?[" · ",x]:[x]);
 function btn(cls,label,fn,iconName,title){
   const b=el("button",cls);b.type="button";if(iconName)b.append(icon(iconName,15));if(label)b.append(document.createTextNode(label));
   if(title){b.title=title;b.setAttribute("aria-label",title);}
@@ -27,7 +32,8 @@ function btn(cls,label,fn,iconName,title){
 }
 function note(text,kind=""){
   clearTimeout(noteTimer);const n=$("#note");n.textContent=text||"";n.className=kind;
-  if(text&&kind!=="bad")noteTimer=setTimeout(()=>{if(n.textContent===text)n.textContent="";},6000);
+  // No read-back of the text (it may be shown translated): the next note() clears this timer.
+  if(text&&kind!=="bad")noteTimer=setTimeout(()=>{n.textContent="";},6000);
 }
 function failure(e){note(e?.message||String(e),"bad");}
 async function msg(op,extra={}){
@@ -48,8 +54,8 @@ function videoLine(r,job){
   if(job&&ACTIVE.includes(job.phase)){const b=el("b",null,job.phase==="running"&&Number.isFinite(job.percent)?"Downloading "+Math.round(job.percent)+"%":job.stage||"Queued");line.append(b);return line;}
   if(job?.phase==="done"||r.saved){line.append(el("b",null,"Downloaded"),document.createTextNode(" · "));}
   if(r.status==="failed"){line.append(el("span","warn",r.error||"Unavailable"));return line;}
-  const parts=[siteName(r.site),r.best,r.status==="checking"?"checking…":""].filter(Boolean);
-  line.append(document.createTextNode(parts.join(" · ")));return line;
+  const site=siteName(r.site);
+  line.append(...dots([site&&verbatim("span",site),r.best,r.status==="checking"?"checking…":""]));return line;
 }
 async function quick(r,b){
   b.disabled=true;
@@ -72,7 +78,9 @@ function videoItem(r){
   const src=poster(r);
   if(src){const img=el("img");img.alt="";img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";img.src=src;img.onerror=()=>img.remove();th.append(img);}
   const d=duration(r);if(d)th.append(el("span","dur",d));
-  const meta=el("div","meta");meta.append(el("strong",null,titleOf(r)),videoLine(r,job));meta.title=titleOf(r);
+  // The tooltip sits on the title element, so translate="no" covers it too ("Video" alone is our placeholder).
+  const meta=el("div","meta"), name=el("strong",null,titleOf(r));name.title=titleOf(r);if(r.info?.title||r.hint?.title)name.translate=false;
+  meta.append(name,videoLine(r,job));
   const acts=el("div","acts"), busy=job&&ACTIVE.includes(job.phase);
   let go;
   if(busy){
@@ -117,21 +125,22 @@ function drawVideos(){
 function speedLine(j){
   if(j.phase==="queued")return "Queued";
   if(j.phase==="cancelling")return "Cancelling…";
-  return [j.stage,j.speed,j.eta?j.eta+" left":""].filter(Boolean).join(" · ");
+  return dots([j.stage,j.speed,j.eta?j.eta+" left":""]);
 }
 function jobItem(j){
-  const li=el("li","job "+j.phase), row=el("div","row");
-  row.append(el("strong",null,j.title||"Video"));li.title=j.title||"";
+  const li=el("li","job "+j.phase), row=el("div","row"), name=el("strong",null,j.title||"Video");
+  if(j.title){name.title=j.title;name.translate=false;}
+  row.append(name);
   if(ACTIVE.includes(j.phase)){
     const known=j.phase==="running"&&Number.isFinite(j.percent);
     if(known)row.append(el("span","pct",Math.round(j.percent)+"%"));
     if(j.phase!=="cancelling")row.append(btn("mini stop",null,()=>msg("cancel",{job:j.id}).then(refresh),"x","Cancel "+(j.title||"download")));
     const bar=el("div","bar"+(known?"":" wait")), fill=el("i");fill.style.width=(known?j.percent:30)+"%";bar.append(fill);
-    li.append(row,bar,el("small",null,speedLine(j)));
+    const line=el("small");line.append(...[speedLine(j)].flat());li.append(row,bar,line);
   }else if(j.phase==="done"){
     if(j.file?.canReveal)row.append(btn("mini",null,()=>msg("openFile",{job:j.id}).then(()=>window.close()),"play","Open "+(j.file.name||"file")),
       btn("mini",null,()=>msg("reveal",{job:j.id}).then(()=>window.close()),"folder","Show in folder"));
-    const s=el("small");s.append(el("span","ok","✓ "),document.createTextNode(j.file?.name||"Done"));li.append(row,s);
+    const s=el("small");s.append(el("span","ok","✓ "),j.file?.name?verbatim("span",j.file.name):"Done");li.append(row,s);
   }else{
     const r=snap?.rows.find(x=>x.id===j.media);
     if(r&&j.phase==="failed")row.append(btn("mini",null,b=>quick(r,b),"retry","Try again"));
@@ -173,7 +182,7 @@ async function refresh(){
   try{snap=await msg("snapshot");}
   catch{snap={rows:[],jobs:await msg("jobs").catch(()=>[]),prefs:snap?.prefs||R.prefs(),page:"",site:"",blocked:true};}
   history=await msg("history",{limit:8}).catch(()=>history);
-  $("#site").textContent=snap.site||"This tab";
+  $("#site").textContent=snap.site||"This tab";$("#site").translate=!snap.site;
   drawVideos();drawJobs();drawDefaults();
 }
 function schedule(){if(!timer)timer=setTimeout(()=>{timer=null;refresh().catch(failure);},150);}

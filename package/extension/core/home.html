@@ -36,8 +36,18 @@
     <h2>Updates</h2>
     <div class="card">
       <label class="switch-row">
-        <span><b>Update automatically</b><small>Checks for a new version every few hours and installs it when no download is running.</small></span>
+        <span><b>Update automatically</b><small>Installs a new version when no download is running.</small></span>
         <input id="auto-update" type="checkbox" role="switch">
+      </label>
+      <label class="select-row">
+        <span>Check for updates</span>
+        <select id="update-every">
+          <option value="60">Every hour</option>
+          <option value="180">Every 3 hours</option>
+          <option value="360">Every 6 hours</option>
+          <option value="720">Every 12 hours</option>
+          <option value="1440">Once a day</option>
+        </select>
       </label>
       <p id="update-status" class="status"></p>
       <p id="release-notes" class="notes" hidden></p>
@@ -45,6 +55,18 @@
         <button id="check-now" class="primary" type="button">Check for updates now</button>
         <button id="restart" class="secondary" type="button" hidden>Use the new version now</button>
       </div>
+    </div>
+
+    <h2>Language</h2>
+    <div class="card">
+      <label class="select-row">
+        <span>Language of all apps</span>
+        <select id="language">
+          <option value="auto">Automatic (browser language)</option>
+          <option value="en" translate="no">English</option>
+          <option value="pt" translate="no">Português</option>
+        </select>
+      </label>
     </div>
 
     <h2>Toolbar popup</h2>
@@ -61,6 +83,8 @@
 
 <footer id="footer"></footer>
 <script src="apps.js"></script>
+<script src="i18n.js"></script>
+<script src="translations.js"></script>
 <script src="home.js"></script>
 </body>
 </html>

@@ -491,7 +491,7 @@ function Invoke-Main {
         if ($NoBrowser) { Say 'Skipped.' } else { Complete-BrowserStep }
         Write-Host ''
         Write-Host '  Installation complete.' -ForegroundColor Green
-        Write-Host '  From now on, new versions arrive on their own (Toolbelt checks every 3 hours).'
+        Write-Host '  From now on, new versions arrive on their own (every 3 hours by default; change it in Manage apps).'
         Write-Host "  To uninstall: Settings > Apps > Toolbelt, or UNINSTALL.cmd in $Root."
     } finally {
         Remove-Item -LiteralPath $Temp -Recurse -Force -ErrorAction SilentlyContinue

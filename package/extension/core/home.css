@@ -8,7 +8,7 @@
 /* Same width as the ClipSaver popup, so switching screens does not make the popup jump. */
 body{width:360px;min-height:180px;margin:0;background:var(--bg);color:var(--ink);font:13px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
 h2,p{margin:0}
-button,input{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
 button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:2px solid var(--lime);outline-offset:2px}
@@ -62,6 +62,13 @@ main{padding:12px 12px 6px}
 .switch-row>span{flex:1;display:grid;gap:2px}
 .switch-row b{font-weight:650}
 .switch-row small{font-size:12px;color:var(--muted);line-height:1.35}
+/* Label on the left, compact select on the right (update interval, language). */
+.select-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.select-row>span{font-weight:600}
+.select-row select{flex:none;max-width:60%;height:32px;padding:0 28px 0 10px;border:1px solid var(--line);border-radius:9px;background:var(--raise) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239ba4af' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 10px center;appearance:none;cursor:pointer;font-size:12.5px}
+.select-row select:hover:not(:disabled){border-color:#3a414a}
+.select-row select:disabled{opacity:.5;cursor:default}
+.select-row select option{background:var(--card);color:var(--ink)}
 .status{font-size:12.5px;color:var(--muted);line-height:1.45}
 .status.bad{color:var(--bad)}
 .status b{color:var(--ink);font-weight:600}

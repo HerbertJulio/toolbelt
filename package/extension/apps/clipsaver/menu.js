@@ -99,7 +99,7 @@ details[open] summary{border-bottom:1px solid var(--line)}
     const host = h("span"); host.dataset.scUi = "dropdown";
     const root = host.attachShadow({mode:"closed"}); root.adoptedStyleSheets = [css];
     const panel = h("section",{class:"box",role:"dialog","aria-label":"Download video with ClipSaver"});
-    const thumb = h("div",{class:"thumb"}, icon("play",22)), titleEl = h("strong"), metaEl = h("div",{class:"meta"});
+    const thumb = h("div",{class:"thumb"}, icon("play",22)), titleEl = h("strong"), metaEl = h("div",{class:"meta",translate:"no"});
     const closeBtn = h("button",{class:"x",type:"button","aria-label":"Close",title:"Close (Esc)",onclick:() => close(true)}, icon("close",17));
     const top = h("header",{class:"top"}, thumb, h("div",{class:"ttl"}, titleEl, metaEl), closeBtn);
     const body = h("div",{class:"body"});
@@ -133,6 +133,7 @@ details[open] summary{border-bottom:1px solid var(--line)}
     const hideBtn = link("eyeoff","Hide here",() => hideHere(),"Don't show the button on this video");
     const foot = h("footer",{class:"foot",hidden:true}, defBtn, shareBtn, coverBtn, hideBtn);
     panel.append(top, body, jobEl, foot); root.append(panel); cfg.parent.append(host);
+    globalThis.HubI18n?.watch(root); // translates this menu only, never the page around it
 
     let data = null, closed = false, loading_ = false, submitting = false, job = null, queuedId = null, mode = "full", height = 0;
     const selected = () => data?.items.find(r => r.id === item.value) || data?.items[0];
@@ -140,7 +141,7 @@ details[open] summary{border-bottom:1px solid var(--line)}
       clip:{start:R.readTime(from.value) ?? 0, end:R.readTime(to.value)}, subs:subs.checked});
     function header(hint) {
       const info = hint || {};
-      titleEl.textContent = info.title || "Video";
+      titleEl.textContent = info.title || "Video"; titleEl.translate = !info.title; // the site's title is never translated
       const dur = info.duration ? R.time(Math.round(info.duration)*1000) : "";
       metaEl.textContent = [info.creator, cfg.site].filter(Boolean).join(" · ") || cfg.site || "";
       thumb.querySelector(".dur")?.remove(); if (dur) thumb.append(h("span",{class:"dur",text:dur}));
@@ -235,10 +236,11 @@ details[open] summary{border-bottom:1px solid var(--line)}
       jobEl.append(h("div",{class:"row"}, h("b",{class:j.phase === "done" ? "ok" : j.phase === "failed" ? "bad" : "",text:title}), pct !== null && j.phase === "running" ? h("b",{text:pct + "%"}) : null));
       if (busyPhases.includes(j.phase)) {
         const bar = h("div",{class:"bar" + (pct === null ? " indet" : "")}, h("i")); if (pct !== null) bar.firstChild.style.width = pct + "%";
-        jobEl.append(bar, h("div",{class:"sub",text:[j.stage, j.speed, j.eta ? j.eta + " left" : ""].filter(Boolean).join(" · ")}));
+        // One text node per part, so each one is translated on its own.
+        jobEl.append(bar, h("div",{class:"sub"}, [j.stage, j.speed, j.eta ? j.eta + " left" : ""].filter(Boolean).flatMap((part, i) => i ? [" · ", part] : [part])));
         if (j.phase !== "cancelling") jobEl.append(h("div",{class:"acts"}, h("button",{class:"small",type:"button",onclick:() => void cfg.cancel(j.id).catch(e => say(e.message,true))}, icon("close",14), "Cancel")));
       } else if (j.phase === "done") {
-        if (j.file?.name) jobEl.append(h("div",{class:"sub",text:j.file.name}));
+        if (j.file?.name) jobEl.append(h("div",{class:"sub",translate:"no",text:j.file.name}));
         const acts = h("div",{class:"acts"});
         if (j.file?.canReveal) acts.append(h("button",{class:"small acc",type:"button",onclick:() => void cfg.openFile(j.id).catch(e => say(e.message,true))}, icon("play",14), "Open"),
           h("button",{class:"small",type:"button",onclick:() => void cfg.reveal(j.id).catch(e => say(e.message,true))}, icon("folder",14), "Show in folder"));
@@ -256,7 +258,7 @@ details[open] summary{border-bottom:1px solid var(--line)}
         const res = await cfg.read(force); if (closed) return;
         if (!res) throw Error("Identifying the video… Try again in a moment.");
         data = res; loading.hidden = true; form.hidden = false; foot.hidden = false;
-        item.replaceChildren(); for (const row of data.items) item.append(h("option",{value:row.id,text:(row.entry ? "Item " + row.entry + " · " : "") + row.info.title}));
+        item.replaceChildren(); for (const row of data.items) item.append(h("option",{value:row.id,translate:"no",text:(row.entry ? "Item " + row.entry + " · " : "") + row.info.title}));
         item.value = data.active; item.hidden = data.items.length < 2; choose(); if (data.job) paint(data.job);
         if (!submitting) go.focus({preventScroll:true});
       } catch (e) {
