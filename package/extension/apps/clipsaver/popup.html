@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>ClipSaver</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header class="top">
+  <img src="icon-32.png" width="26" height="26" alt="">
+  <div class="brand"><strong>ClipSaver</strong><span id="site">This tab</span></div>
+  <button id="open-panel" class="icon" type="button" title="Open side panel" aria-label="Open side panel" data-icon="panel"></button>
+  <button id="open-settings" class="icon" type="button" title="Settings" aria-label="Settings" data-icon="gear"></button>
+</header>
+
+<main>
+  <section class="block" aria-labelledby="h-page">
+    <div class="head">
+      <h2 id="h-page">On this page</h2>
+      <button id="all-page" class="chip" type="button" hidden></button>
+    </div>
+    <ul id="videos" class="videos"></ul>
+    <div id="empty" class="empty" hidden></div>
+    <button id="more-videos" class="link" type="button" hidden></button>
+  </section>
+
+  <form id="paste" class="paste" autocomplete="off">
+    <label for="link" class="sr">Video link</label>
+    <span class="paste-icon" data-icon="link" aria-hidden="true"></span>
+    <input id="link" type="url" placeholder="Paste a video link" spellcheck="false">
+    <button id="paste-go" class="primary" type="submit">Download</button>
+  </form>
+
+  <div class="defaults">
+    <span class="label">Download button format</span>
+    <div class="seg" role="radiogroup" aria-label="Default format">
+      <button type="button" role="radio" data-mode="full">Video</button>
+      <button type="button" role="radio" data-mode="audio">MP3</button>
+      <button type="button" role="radio" data-mode="mute">No audio</button>
+    </div>
+    <select id="limit" aria-label="Maximum quality">
+      <option value="0">Best</option>
+      <option value="2160">Up to 4K</option>
+      <option value="1440">Up to 1440p</option>
+      <option value="1080">Up to 1080p</option>
+      <option value="720">Up to 720p</option>
+      <option value="480">Up to 480p</option>
+      <option value="360">Up to 360p</option>
+    </select>
+  </div>
+
+  <section id="downloads" class="block" aria-labelledby="h-dl" hidden>
+    <div class="head">
+      <h2 id="h-dl">Downloads</h2>
+      <button id="all-downloads" class="link" type="button">View history</button>
+    </div>
+    <ul id="jobs" class="jobs"></ul>
+  </section>
+
+  <p id="note" role="status" aria-live="polite"></p>
+  <p id="tip" class="tip" hidden></p>
+</main>
+
+<footer>
+  <button type="button" data-open="library" data-icon="list">Bulk</button>
+  <button type="button" data-open="playlist" data-icon="playlist">Playlist</button>
+  <button type="button" id="pause-site" data-icon="eyeoff">Pause site</button>
+</footer>
+<script src="sources.js"></script>
+<script src="rules.js"></script>
+<script src="popup.js"></script>
+<script src="/core/back-button.js"></script>
+</body>
+</html>

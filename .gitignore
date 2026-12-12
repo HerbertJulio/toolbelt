@@ -1,0 +1,23 @@
+# Tools (yt-dlp, FFmpeg, Deno, Python): large binaries. They ship in the full installer attached to each Release;
+# without them, INSTALL.cmd downloads each one and checks its SHA-256.
+package/tools/
+
+# Per-machine files
+package/cookies.txt
+package/download-folder.txt
+package/install.log
+package/install.json
+package/update-test.json
+package/diagnostics/
+package/.update/
+package/host/start.cmd
+package/host/*.json
+__pycache__/
+Thumbs.db
+desktop.ini
+
+# publish.py output (goes to the Releases, not to the code)
+dev/out/
+
+# The signing key never goes into the repository
+signing-key.txt

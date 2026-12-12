@@ -1,0 +1,89 @@
+:root{
+  color-scheme:dark;
+  --bg:#15181c;--card:#1e2227;--raise:#262b31;--line:#2c3239;--ink:#eef1f4;--muted:#9ba4af;
+  --lime:#c8f542;--lime-hi:#d8ff66;--lime-ink:#12160b;--lime-soft:#c8f5421f;--bad:#ff9f88;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+/* Same width as the ClipSaver popup, so switching screens does not make the popup jump. */
+body{width:360px;min-height:180px;margin:0;background:var(--bg);color:var(--ink);font:13px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+h2,p{margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+
+.top{display:flex;align-items:center;gap:10px;padding:12px 12px 10px 14px;border-bottom:1px solid var(--line)}
+.top:has(#back:not([hidden])){padding-left:8px}
+.top img{border-radius:7px}
+.brand{flex:1;min-width:0;display:grid;line-height:1.2}
+.brand strong{font-size:15px;letter-spacing:-.2px}
+.brand span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;color:var(--muted);flex:none}
+.icon:hover{background:var(--raise);color:var(--ink)}
+svg{display:block}
+
+main{padding:12px 12px 6px}
+
+/* ---------- App grid ---------- */
+.grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.app{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;padding:14px 6px 12px;border-radius:14px;text-align:center}
+.app:hover{background:var(--card)}
+.app:active .tile-icon{transform:scale(.95)}
+/* Each app icon brings its own shape: the frame only shows on the "More apps" tile. */
+.tile-icon{display:grid;place-items:center;width:56px;height:56px;border-radius:16px;transition:transform .1s}
+.tile-icon img{width:100%;height:100%;object-fit:contain}
+.label{font-size:12.5px;font-weight:600;line-height:1.25;max-width:100%;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.more .tile-icon{background:none;border:1.5px dashed #3a414a;color:var(--muted)}
+.more:hover .tile-icon{border-color:var(--lime);color:var(--lime)}
+.more .label{color:var(--muted);font-weight:500}
+
+.notice{display:grid;gap:8px;margin-bottom:10px;padding:11px 12px;border-radius:12px;background:var(--lime-soft);border:1px solid #c8f54240;font-size:12.5px;line-height:1.45}
+.notice b{color:var(--lime);font-weight:650}
+.notice button{justify-self:start;color:var(--lime);font-weight:650;font-size:12px}
+.notice button:hover{text-decoration:underline}
+
+.empty{display:grid;gap:4px;padding:18px 14px;border-radius:12px;background:var(--card);color:var(--muted);font-size:12.5px}
+.empty strong{color:var(--ink);font-size:13px}
+
+/* ---------- Manage ---------- */
+#manage-view h2{font-size:12px;font-weight:650;letter-spacing:.3px;text-transform:uppercase;color:var(--muted);margin:4px 2px 8px}
+#manage-view h2:not(:first-child){margin-top:16px}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.item{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 12px 10px 10px;border-radius:12px;background:var(--card)}
+.item img{width:40px;height:40px;border-radius:11px}
+.item .text{display:grid;gap:2px;min-width:0}
+.item .text b{font-weight:650;font-size:13px}
+.item .text b small{font-weight:500;color:var(--muted);font-size:11.5px;margin-left:6px}
+.item .text span{font-size:12px;color:var(--muted);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+.card{display:grid;gap:10px;padding:12px;border-radius:12px;background:var(--card)}
+.switch-row{display:flex;align-items:center;gap:12px;cursor:pointer}
+.switch-row>span{flex:1;display:grid;gap:2px}
+.switch-row b{font-weight:650}
+.switch-row small{font-size:12px;color:var(--muted);line-height:1.35}
+.status{font-size:12.5px;color:var(--muted);line-height:1.45}
+.status.bad{color:var(--bad)}
+.status b{color:var(--ink);font-weight:600}
+.notes{font-size:12.5px;line-height:1.45;padding:9px 10px;border-radius:9px;background:var(--bg);white-space:pre-line}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.primary{height:34px;padding:0 14px;border-radius:10px;background:var(--lime);color:var(--lime-ink);font-weight:650;font-size:12.5px}
+.primary:hover:not(:disabled){background:var(--lime-hi)}
+.secondary{height:34px;padding:0 14px;border-radius:10px;background:var(--raise);color:var(--ink);font-weight:600;font-size:12.5px}
+.secondary:hover:not(:disabled){background:#2f353c}
+
+/* On/off switch (native checkbox, keyboard accessible). */
+input[role=switch]{appearance:none;flex:none;position:relative;width:38px;height:22px;margin:0;border-radius:99px;background:#3a414a;cursor:pointer;transition:background .15s}
+input[role=switch]::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#c3cad2;transition:transform .15s,background .15s}
+input[role=switch]:checked{background:var(--lime)}
+input[role=switch]:checked::after{transform:translateX(16px);background:var(--lime-ink)}
+input[role=switch]:disabled{opacity:.5;cursor:default}
+
+#note{min-height:0;font-size:12.5px;color:var(--lime);padding:2px 2px 0}
+#note:empty{display:none}
+#note.bad{color:var(--bad)}
+
+footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 14px 11px;border-top:1px solid var(--line);color:var(--muted);font-size:11.5px}
+footer button{color:var(--lime);font-weight:600;font-size:11.5px}
+footer button:hover{text-decoration:underline}
+@media (prefers-reduced-motion:reduce){.tile-icon,input[role=switch],input[role=switch]::after{transition:none}}
