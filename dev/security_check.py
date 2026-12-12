@@ -14,13 +14,23 @@ user's browser through a new app or a third-party pull request:
 It prints every finding and exits non-zero when any ERROR is found. WARN findings are
 printed for a human reviewer but do not fail the run.
 
+With ``--base <commit>`` it also looks at which files the change touches: files that only
+the maintainer may change (CI, release tooling, the local bridge, the core) block a pull
+request from anyone who is not the repository's owner, member or collaborator.
+
 Pure standard library, Python 3.8+. Run it from anywhere:
 
-    python dev/security_check.py
+    python dev/security_check.py                      # scan this checkout
+    python dev/security_check.py --base origin/main   # also check the files your branch changes
+
+In CI it runs from the trusted base branch against the pull request's files:
+
+    python trusted/dev/security_check.py --root review --base <sha> --author-association NONE
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import subprocess
@@ -298,13 +308,79 @@ def check_manifest():
             add("WARN", MANIFEST, 0, f"host permission '{host}' is outside the usual http/https scope.")
 
 
+# ------------------------------------------------------------- what a change touches
+
+TRUSTED_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}
+
+# Only the maintainer changes these: they run with more power than an app (CI, release
+# signing, the native bridge that runs Python on the user's PC, the hub core).
+MAINTAINER_ONLY = (
+    ".github/", "dev/", "package/host/", "package/extension/core/",
+    ".gitleaks.toml", ".gitattributes", ".gitignore",
+    "package/INSTALL.cmd", "package/UNINSTALL.cmd",
+)
+# Exceptions inside the paths above that a new app legitimately changes.
+APP_MAY_CHANGE = {"package/extension/core/apps.js"}
+# Allowed, but always worth a careful look.
+REVIEW_CAREFULLY = ("package/extension/manifest.json", "package/extension/_locales/")
+
+
+def changed_files(base):
+    out = subprocess.run(
+        ["git", "-C", str(ROOT), "diff", "--name-only", "--no-renames", "--no-ext-diff", "--no-textconv",
+         f"{base}...HEAD"],
+        capture_output=True, text=True,
+    )
+    if out.returncode != 0:
+        add("ERROR", "(git)", 0, f"could not list the changed files against {base}: {out.stderr.strip()[:200]}")
+        return []
+    return [line.strip() for line in out.stdout.splitlines() if line.strip()]
+
+
+def check_changes(base, association):
+    trusted = association.upper() in TRUSTED_ASSOCIATIONS
+    apps_touched = set()
+    for rel in changed_files(base):
+        if rel in APP_MAY_CHANGE:
+            continue
+        if rel.startswith(MAINTAINER_ONLY):
+            if trusted:
+                add("WARN", rel, 0, "maintainer-only path changed (allowed for you; review it with care).")
+            else:
+                add("ERROR", rel, 0, "only the maintainer can change this file; leave it out of your pull request.")
+            continue
+        if rel.startswith(REVIEW_CAREFULLY):
+            add("WARN", rel, 0, "manifest or Chrome-facing strings changed; a maintainer must review this.")
+            continue
+        m = re.match(r"package/extension/apps/([a-z0-9-]+)/", rel)
+        if m:
+            apps_touched.add(m.group(1))
+    if len(apps_touched) > 1:
+        add("WARN", "package/extension/apps/", 0,
+            f"this change touches several apps ({', '.join(sorted(apps_touched))}); one app per pull request is easier to review.")
+
+
 def main():
+    global ROOT, PACKAGE, EXTENSION, MANIFEST
+    parser = argparse.ArgumentParser(description="Toolbelt security and policy checks.")
+    parser.add_argument("--root", default=str(ROOT), help="checkout to scan (default: this repository)")
+    parser.add_argument("--base", default="", help="commit or branch the change is compared with (enables path rules)")
+    parser.add_argument("--author-association", default="OWNER",
+                        help="GitHub author association of the pull request (OWNER, MEMBER, COLLABORATOR, CONTRIBUTOR, NONE...)")
+    args = parser.parse_args()
+
+    ROOT = Path(args.root).resolve()
+    PACKAGE = ROOT / "package"
+    EXTENSION = PACKAGE / "extension"
+    MANIFEST = EXTENSION / "manifest.json"
     if not PACKAGE.is_dir():
         print(f"security_check: {PACKAGE} not found", file=sys.stderr)
         return 2
 
     check_files()
     check_manifest()
+    if args.base:
+        check_changes(args.base, args.author_association)
 
     errors = [f for f in findings if f[0] == "ERROR"]
     warns = [f for f in findings if f[0] == "WARN"]
