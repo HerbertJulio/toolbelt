@@ -1,5 +1,5 @@
 // PriceTrail interface in Portuguese (Brazil). English text is the key; see core/i18n.js.
-// Covers the price card on product pages, the popup and the service worker messages and notifications.
+// Covers the price card on product pages, the popup, other stores, older prices and the service worker messages.
 
 HubI18n.add("pt", {
   // ---------- Verdicts and reasons ----------
@@ -86,6 +86,40 @@ HubI18n.add("pt", {
   "Delete the price history of all {n} products? This can't be undone.": "Apagar o histórico de preços de todos os {n} produtos? Não dá para desfazer.",
   "Settings saved.": "Ajustes salvos.",
   "Price history deleted.": "Histórico de preços apagado.",
+
+  // ---------- Other stores ----------
+  "Other stores": "Outras lojas",
+  "Looking in other stores…": "Procurando em outras lojas…",
+  "Not found in other stores": "Não encontrado em outras lojas",
+  "The other stores did not answer. PriceTrail tries again the next time you open this page.":
+    "As outras lojas não responderam. O PriceTrail tenta de novo na próxima vez que você abrir esta página.",
+  "Same price": "Mesmo preço",
+  "{amount} cheaper": "{amount} mais barato",
+  "{amount} more expensive": "{amount} mais caro",
+  "Similar products": "Produtos parecidos",
+  "Not the same item: check the details before you buy.": "Não é o mesmo item: confira os detalhes antes de comprar.",
+  "Prices from each store's search, Pix price when shown.": "Preços da busca de cada loja, no Pix quando a loja mostra.",
+  "Searched {time}. Prices from each store's search, Pix price when shown.": "Busca feita {time}. Preços da busca de cada loja, no Pix quando a loja mostra.",
+  "Compare prices in other stores": "Comparar preços em outras lojas",
+  "When you open a product page, PriceTrail looks for the same product in the stores below. The search words go only to those stores.":
+    "Quando você abre a página de um produto, o PriceTrail procura o mesmo produto nas lojas abaixo. As palavras da busca vão só para essas lojas.",
+  "Magazine Luiza only answers after you open its site once in this browser.": "A Magazine Luiza só responde depois que você abre o site dela uma vez neste navegador.",
+  "Store comparison is turned off.": "A comparação com outras lojas está desligada.",
+
+  // ---------- Older prices (Internet Archive) ----------
+  "Older prices": "Preços antigos",
+  "Look up older prices in the Internet Archive": "Buscar preços antigos no Internet Archive",
+  "For products with little history, PriceTrail reads up to 24 copies of the product page from the last 12 months, saved by the Internet Archive (web.archive.org), once per product.":
+    "Para produtos com pouco histórico, o PriceTrail lê até 24 cópias da página do produto dos últimos 12 meses, guardadas pelo Internet Archive (web.archive.org), uma vez por produto.",
+  "Looking for older prices in the Internet Archive…": "Procurando preços antigos no Internet Archive…",
+  "1 older price from the Internet Archive ({date})": "1 preço antigo do Internet Archive ({date})",
+  "{n} older prices from the Internet Archive ({from} – {to})": "{n} preços antigos do Internet Archive ({from} – {to})",
+  "The Internet Archive has no older prices for this page.": "O Internet Archive não tem preços antigos desta página.",
+  "Load older prices from the Internet Archive": "Buscar preços antigos no Internet Archive",
+  "Looking for older prices…": "Procurando preços antigos…",
+  "The Internet Archive did not answer. Try again later.": "O Internet Archive não respondeu. Tente de novo mais tarde.",
+  "The 'was' price ({was}) never appeared in the price history since {date}, Internet Archive copies included. Highest seen: {max}.":
+    "O preço 'de' ({was}) nunca apareceu no histórico de preços desde {date}, contando as cópias do Internet Archive. Maior preço visto: {max}.",
 
   // ---------- Service worker: notifications and messages ----------
   "Price dropped: {title}": "O preço baixou: {title}",

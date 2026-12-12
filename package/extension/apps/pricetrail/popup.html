@@ -57,6 +57,22 @@
         <input id="show-card" type="checkbox" role="switch">
       </label>
     </div>
+    <h2>Other stores</h2>
+    <div class="card">
+      <label class="switch-row">
+        <span><b>Compare prices in other stores</b><small>When you open a product page, PriceTrail looks for the same product in the stores below. The search words go only to those stores.</small></span>
+        <input id="compare" type="checkbox" role="switch">
+      </label>
+      <div id="stores" class="stores"></div>
+      <p class="fine">Magazine Luiza only answers after you open its site once in this browser.</p>
+    </div>
+    <h2>Older prices</h2>
+    <div class="card">
+      <label class="switch-row">
+        <span><b>Look up older prices in the Internet Archive</b><small>For products with little history, PriceTrail reads up to 24 copies of the product page from the last 12 months, saved by the Internet Archive (web.archive.org), once per product.</small></span>
+        <input id="archive" type="checkbox" role="switch">
+      </label>
+    </div>
     <h2>History</h2>
     <div class="card">
       <div class="danger-row">
@@ -77,6 +93,7 @@
 </main>
 <script src="/core/i18n.js"></script>
 <script src="/apps/pricetrail/translations.js"></script>
+<script src="compare.js"></script>
 <script src="popup.js"></script>
 <script src="/core/back-button.js"></script>
 </body>
