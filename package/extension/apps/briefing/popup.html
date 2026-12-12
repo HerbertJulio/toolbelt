@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Briefing</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<div class="shell">
+<header class="top">
+  <img src="icon-32.png" width="26" height="26" alt="">
+  <div class="brand"><strong>Briefing</strong><span id="subtitle">Loading…</span></div>
+  <button id="refresh" class="icon" type="button" title="Refresh now" aria-label="Refresh now" data-icon="refresh"></button>
+  <button id="open-settings" class="icon" type="button" title="Settings" aria-label="Settings" aria-pressed="false" data-icon="gear"></button>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Views">
+  <button id="tab-feed" type="button" role="tab" aria-selected="true" data-view="feed">News</button>
+  <button id="tab-topics" type="button" role="tab" aria-selected="false" data-view="topics">Topics</button>
+</nav>
+
+<main>
+  <section id="feed-view" aria-label="News">
+    <div id="feed"><p class="loading"><span class="loader" aria-hidden="true"></span>Loading…</p></div>
+  </section>
+
+  <section id="topics-view" aria-label="Topics" hidden>
+    <form id="add-form" class="add" autocomplete="off">
+      <label for="query" class="sr">New topic</label>
+      <input id="query" type="text" maxlength="80" placeholder="Add a topic (e.g. artificial intelligence)" spellcheck="false">
+      <button id="add" class="primary" type="submit">Add</button>
+    </form>
+    <div class="head"><h2>Your topics</h2><span id="topic-count" class="count"></span></div>
+    <ul id="topic-list" class="topics"></ul>
+    <div id="suggest-block">
+      <div class="head"><h2>Suggestions</h2></div>
+      <div id="starters" class="chips wrap"></div>
+    </div>
+  </section>
+
+  <section id="settings-view" aria-label="Settings" hidden>
+    <div class="card">
+      <label class="select-row"><span>Refresh every</span>
+        <select id="every">
+          <option value="30">30 min</option>
+          <option value="60">1 hour</option>
+          <option value="180">3 hours</option>
+        </select>
+      </label>
+    </div>
+    <div class="card">
+      <label class="switch-row">
+        <span><b>Daily summary</b><small>One notification a day with the top headlines.</small></span>
+        <input id="digest" type="checkbox" role="switch">
+      </label>
+      <label class="select-row"><span>Summary time</span><select id="hour"></select></label>
+    </div>
+    <p class="fine">News comes from Google News search. Each story opens on the outlet's site.</p>
+  </section>
+
+  <p id="note" role="status" aria-live="polite"></p>
+</main>
+</div>
+<script src="/core/i18n.js"></script>
+<script src="/apps/briefing/translations.js"></script>
+<script src="popup.js"></script>
+<script src="/core/back-button.js"></script>
+</body>
+</html>

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Renewals</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header class="top">
+  <img src="icon-32.png" width="26" height="26" alt="">
+  <div class="brand"><strong>Renewals</strong><span>Subscriptions and free trials</span></div>
+  <button id="add" class="add" type="button" title="Add a subscription" aria-label="Add a subscription" data-icon="plus"></button>
+</header>
+
+<nav id="tabs" class="tabs" role="tablist" aria-label="Views">
+  <button id="tab-overview" type="button" role="tab" aria-selected="true" aria-controls="overview" data-view="overview">Overview</button>
+  <button id="tab-all" type="button" role="tab" aria-selected="false" aria-controls="all" data-view="all" tabindex="-1">All</button>
+  <button id="tab-settings" type="button" role="tab" aria-selected="false" aria-controls="settings" data-view="settings" tabindex="-1">Settings</button>
+</nav>
+
+<main>
+  <section id="overview" class="panel" role="tabpanel" aria-labelledby="tab-overview"></section>
+  <section id="all" class="panel" role="tabpanel" aria-labelledby="tab-all" hidden></section>
+
+  <section id="settings" class="panel" role="tabpanel" aria-labelledby="tab-settings" hidden>
+    <div class="card">
+      <label class="switch-row">
+        <span><b>Reminders</b><small>A notification before each charge and before a free trial ends.</small></span>
+        <input id="notify" type="checkbox" role="switch" checked>
+      </label>
+      <label class="select-row"><span>Reminder time</span><select id="hour"></select></label>
+      <label class="select-row"><span>Default currency</span>
+        <select id="default-currency">
+          <option value="BRL">Brazilian real (R$)</option>
+          <option value="USD">US dollar (US$)</option>
+          <option value="EUR">Euro (€)</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="head"><h2>Backup</h2></div>
+    <div class="card">
+      <p class="hint">Save your list to a file, or bring it back from one.</p>
+      <div class="actions">
+        <button id="export" class="secondary" type="button">Export JSON</button>
+        <button id="import" class="secondary" type="button">Import JSON</button>
+        <input id="file" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div id="import-choice" class="confirm" hidden>
+        <p id="import-text"></p>
+        <div class="actions">
+          <button id="import-merge" class="primary" type="button">Merge with my list</button>
+          <button id="import-replace" class="secondary" type="button">Replace my list</button>
+          <button id="import-cancel" class="link" type="button">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="head"><h2>Data</h2></div>
+    <div class="card">
+      <div class="actions"><button id="wipe" class="danger" type="button">Delete all data</button></div>
+      <div id="wipe-confirm" class="confirm" hidden>
+        <p>Delete every subscription and setting? This cannot be undone.</p>
+        <div class="actions">
+          <button id="wipe-yes" class="danger solid" type="button">Delete everything</button>
+          <button id="wipe-no" class="secondary" type="button">Cancel</button>
+        </div>
+      </div>
+    </div>
+    <p class="privacy">Everything stays in this browser. Renewals does not connect to banks or send data anywhere.</p>
+  </section>
+
+  <section id="editor" class="panel" aria-labelledby="editor-title" hidden>
+    <div class="head"><h2 id="editor-title">Add a subscription</h2></div>
+    <form id="form" class="card form" novalidate autocomplete="off">
+      <div class="field">
+        <label for="f-name">Name</label>
+        <input id="f-name" list="presets" maxlength="80" placeholder="e.g. Netflix" spellcheck="false" aria-describedby="e-name">
+        <p id="e-name" class="err" hidden></p>
+      </div>
+      <div class="seg" role="radiogroup" aria-label="Type">
+        <label><input type="radio" name="kind" value="paid" checked><span>Paid</span></label>
+        <label><input type="radio" name="kind" value="trial"><span>Free trial</span></label>
+      </div>
+      <div class="row">
+        <div class="field grow">
+          <label id="l-price" for="f-price">Price</label>
+          <input id="f-price" inputmode="decimal" maxlength="14" spellcheck="false" aria-describedby="e-price">
+        </div>
+        <div class="field">
+          <label for="f-currency">Currency</label>
+          <select id="f-currency"><option value="BRL">BRL (R$)</option><option value="USD">USD (US$)</option><option value="EUR">EUR (€)</option></select>
+        </div>
+      </div>
+      <p id="e-price" class="err" hidden></p>
+      <div class="row">
+        <div class="field half">
+          <label for="f-cycle">Charged</label>
+          <select id="f-cycle"></select>
+        </div>
+        <div class="field half">
+          <label id="l-date" for="f-date">Next charge</label>
+          <input id="f-date" type="date" min="2000-01-01" max="2100-12-31" aria-describedby="e-date">
+        </div>
+      </div>
+      <p id="e-date" class="err" hidden></p>
+      <p id="trial-hint" class="hint" hidden>When the trial ends, Renewals counts it as a paid subscription unless you mark it as cancelled.</p>
+      <div class="row">
+        <div class="field half">
+          <label for="f-category">Category</label>
+          <select id="f-category"></select>
+        </div>
+        <div class="field half">
+          <label for="f-remind">Remind me</label>
+          <select id="f-remind"></select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="f-payment">Payment method</label>
+        <input id="f-payment" maxlength="60" placeholder="e.g. Nubank card" spellcheck="false" aria-describedby="e-payment">
+        <p id="e-payment" class="err" hidden></p>
+      </div>
+      <div class="field">
+        <label for="f-url">Account page</label>
+        <input id="f-url" type="url" maxlength="500" placeholder="https://… (where you manage or cancel it)" spellcheck="false" aria-describedby="e-url">
+        <p id="e-url" class="err" hidden></p>
+      </div>
+      <div class="field">
+        <label for="f-note">Note</label>
+        <input id="f-note" maxlength="300" placeholder="Optional" aria-describedby="e-note">
+        <p id="e-note" class="err" hidden></p>
+      </div>
+      <p id="e-form" class="err" role="alert" hidden></p>
+      <div class="form-actions">
+        <button id="f-cancel" class="secondary" type="button">Cancel</button>
+        <button class="primary" type="submit">Save</button>
+      </div>
+    </form>
+  </section>
+
+  <datalist id="presets"></datalist>
+  <p id="note" role="status" aria-live="polite"></p>
+</main>
+<script src="/core/i18n.js"></script>
+<script src="/apps/renewals/translations.js"></script>
+<script src="popup.js"></script>
+<script src="/core/back-button.js"></script>
+</body>
+</html>

@@ -24,7 +24,12 @@ package/                       what users get
       home.html/.css/.js       toolbar popup: app grid and Manage
       back-button.js           "All apps" button for each app's popup
     apps/
-      clipsaver/               first app (video downloader)
+      clipsaver/               video downloader (uses the local bridge)
+      pricetrail/              price history and drop alerts on product pages
+      briefing/                news on chosen topics (Google News feeds)
+      shopcheck/               store checks: domain age, CNPJ, look-alike addresses
+      renewals/                subscriptions and free trials, charge reminders
+      siteclock/               time per site, daily limits, focus sessions
   host/
     bridge.py                  local bridge (native messaging host app.toolbelt.bridge)
     updater.py                 downloads, verifies and installs new versions

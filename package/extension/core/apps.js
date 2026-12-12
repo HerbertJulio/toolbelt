@@ -14,6 +14,10 @@
 //
 // Messages: all apps share the same chrome.runtime.onMessage. Use "op" names prefixed with the app id;
 // ops starting with "hub." belong to the core.
+// Video call sites: no app touches their pages.
+const CALL_SITES = ["*://meet.google.com/*", "*://*.meet.google.com/*", "*://teams.microsoft.com/*", "*://teams.live.com/*",
+  "*://teams.cloud.microsoft/*", "*://meet.jit.si/*"];
+
 globalThis.HUB_APPS = Object.freeze([
   {
     id: "clipsaver",
@@ -29,10 +33,82 @@ globalThis.HUB_APPS = Object.freeze([
     content: [{
       js: ["core/i18n.js", ...["translations.js", "sources.js", "rules.js", "platforms.js", "menu.js", "player.js"].map(f => "apps/clipsaver/" + f)],
       matches: ["http://*/*", "https://*/*"],
-      excludeMatches: ["*://meet.google.com/*", "*://*.meet.google.com/*", "*://teams.microsoft.com/*", "*://teams.live.com/*",
-        "*://teams.cloud.microsoft/*", "*://meet.jit.si/*"],
+      excludeMatches: CALL_SITES,
       allFrames: true,
       matchOriginAsFallback: true,
+      runAt: "document_start"
+    }]
+  },
+  {
+    id: "pricetrail",
+    name: "PriceTrail",
+    description: "Price history and a fair-price verdict on product pages, with an alert when the price drops.",
+    version: "1.0.0",
+    icon: "apps/pricetrail/icon-128.png",
+    enabledByDefault: true,
+    popup: "apps/pricetrail/popup.html",
+    background: "apps/pricetrail/background.js",
+    translations: "apps/pricetrail/translations.js",
+    content: [{
+      js: ["core/i18n.js", "apps/pricetrail/translations.js", "apps/pricetrail/page.js"],
+      matches: ["http://*/*", "https://*/*"],
+      excludeMatches: CALL_SITES,
+      runAt: "document_idle"
+    }]
+  },
+  {
+    id: "briefing",
+    name: "Briefing",
+    description: "News on the topics you choose, from the main news outlets, with a daily summary.",
+    version: "1.0.0",
+    icon: "apps/briefing/icon-128.png",
+    enabledByDefault: true,
+    popup: "apps/briefing/popup.html",
+    background: "apps/briefing/background.js",
+    translations: "apps/briefing/translations.js"
+  },
+  {
+    id: "shopcheck",
+    name: "ShopCheck",
+    description: "Checks an online store before you buy: how old the site is, the company's CNPJ and addresses that imitate big brands.",
+    version: "1.0.0",
+    icon: "apps/shopcheck/icon-128.png",
+    enabledByDefault: true,
+    popup: "apps/shopcheck/popup.html",
+    background: "apps/shopcheck/background.js",
+    translations: "apps/shopcheck/translations.js",
+    content: [{
+      js: ["core/i18n.js", "apps/shopcheck/translations.js", "apps/shopcheck/page.js"],
+      matches: ["http://*/*", "https://*/*"],
+      excludeMatches: CALL_SITES,
+      runAt: "document_idle"
+    }]
+  },
+  {
+    id: "renewals",
+    name: "Renewals",
+    description: "Your subscriptions and free trials in one list: monthly total, price increases and a reminder before each charge.",
+    version: "1.0.0",
+    icon: "apps/renewals/icon-128.png",
+    enabledByDefault: true,
+    popup: "apps/renewals/popup.html",
+    background: "apps/renewals/background.js",
+    translations: "apps/renewals/translations.js"
+  },
+  {
+    id: "siteclock",
+    name: "SiteClock",
+    description: "How much time you spend on each site, with daily limits and focus sessions. Nothing leaves your computer.",
+    version: "1.0.0",
+    icon: "apps/siteclock/icon-128.png",
+    enabledByDefault: false,
+    popup: "apps/siteclock/popup.html",
+    background: "apps/siteclock/background.js",
+    translations: "apps/siteclock/translations.js",
+    content: [{
+      js: ["core/i18n.js", "apps/siteclock/translations.js", "apps/siteclock/page.js"],
+      matches: ["http://*/*", "https://*/*"],
+      excludeMatches: CALL_SITES,
       runAt: "document_start"
     }]
   }

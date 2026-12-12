@@ -24,4 +24,10 @@ header:has(>.hub-back){padding-left:8px}`;
   const header = document.querySelector("header");
   if (header) header.prepend(button); else { button.classList.add("floating"); document.body.prepend(button); }
   document.head.append(style);
+  // App pages load only their own dictionary; the button's text is in the core one.
+  if (globalThis.HubI18n && !document.querySelector('script[src="/core/translations.js"]')) {
+    const words = document.createElement("script");
+    words.src = "/core/translations.js";
+    document.head.append(words);
+  }
 })();

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>SiteClock</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header class="top">
+  <img src="icon-32.png" width="26" height="26" alt="">
+  <div class="brand"><strong>SiteClock</strong><span>Your time per site, only on this computer</span></div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Views">
+  <button id="tab-today" type="button" role="tab" aria-controls="view-today" aria-selected="true">Today</button>
+  <button id="tab-week" type="button" role="tab" aria-controls="view-week" aria-selected="false" tabindex="-1">Week</button>
+  <button id="tab-limits" type="button" role="tab" aria-controls="view-limits" aria-selected="false" tabindex="-1">Limits</button>
+  <button id="tab-settings" type="button" role="tab" aria-controls="view-settings" aria-selected="false" tabindex="-1">Settings</button>
+</nav>
+
+<main>
+  <section id="view-today" role="tabpanel" aria-labelledby="tab-today">
+    <div id="paused" class="notice" hidden>
+      <span>Tracking is paused. No time is being counted.</span>
+      <button id="resume" type="button">Resume</button>
+    </div>
+    <div class="total">
+      <span class="label">Active time today</span>
+      <strong id="total" class="big"></strong>
+    </div>
+    <div id="current" class="card current" hidden></div>
+    <div id="focus" class="card focus"></div>
+    <section class="block" aria-labelledby="h-top">
+      <div class="head"><h2 id="h-top">Top sites</h2></div>
+      <ul id="top" class="bars"></ul>
+      <p id="empty" class="empty" hidden>Nothing yet today. Sites show up here as you use them.</p>
+    </section>
+  </section>
+
+  <section id="view-week" role="tabpanel" aria-labelledby="tab-week" hidden>
+    <div class="card week">
+      <div class="week-head">
+        <span class="label">Daily average</span>
+        <strong id="avg" class="mid"></strong>
+      </div>
+      <div id="chart" class="chart" role="group" aria-label="Last 7 days"></div>
+    </div>
+    <section class="block" aria-labelledby="day-title">
+      <div class="head"><h2 id="day-title" translate="no"></h2><span id="day-total" class="head-note"></span></div>
+      <ul id="day-top" class="bars"></ul>
+      <p id="day-empty" class="empty" hidden>No time recorded on this day.</p>
+    </section>
+    <section class="block" aria-labelledby="h-week-top">
+      <div class="head"><h2 id="h-week-top">Top sites this week</h2></div>
+      <ul id="week-top" class="bars"></ul>
+      <p id="week-empty" class="empty" hidden>No time recorded in the last 7 days.</p>
+    </section>
+  </section>
+
+  <section id="view-limits" role="tabpanel" aria-labelledby="tab-limits" hidden>
+    <section class="block first" aria-labelledby="h-limits">
+      <div class="head"><h2 id="h-limits">Daily limits</h2></div>
+      <ul id="limits" class="list"></ul>
+      <p id="limits-empty" class="empty" hidden>No limits yet. When a site reaches its limit, SiteClock shows a pause screen. You can always continue.</p>
+      <form id="add-limit" class="add" autocomplete="off" novalidate>
+        <input id="limit-host" class="grow" type="text" placeholder="example.com" aria-label="Site" spellcheck="false" autocapitalize="off">
+        <span class="minutes"><input id="limit-min" type="number" min="1" max="1440" step="1" value="30" aria-label="Minutes per day"><span>min</span></span>
+        <button class="primary" type="submit">Add</button>
+      </form>
+    </section>
+    <section class="block" aria-labelledby="h-distracting">
+      <div class="head"><h2 id="h-distracting">Distracting sites</h2></div>
+      <div class="card">
+        <p class="hint">Held back during focus sessions.</p>
+        <ul id="distracting" class="chips" aria-label="Distracting sites"></ul>
+        <p id="distracting-empty" class="hint" hidden>None yet. Pick from the suggestions or add any site.</p>
+        <div id="presets-box" class="presets">
+          <span class="sub">Suggestions</span>
+          <div id="presets" class="chips"></div>
+        </div>
+        <form id="add-distracting" class="add" autocomplete="off" novalidate>
+          <input id="distracting-host" class="grow" type="text" placeholder="Add a site" aria-label="Add a distracting site" spellcheck="false" autocapitalize="off">
+          <button class="secondary" type="submit">Add</button>
+        </form>
+      </div>
+    </section>
+  </section>
+
+  <section id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+    <div class="card">
+      <label class="switch-row">
+        <span><b>Track time</b><small>Counts only while you use a page or watch a video on it.</small></span>
+        <input id="tracking" type="checkbox" role="switch">
+      </label>
+      <label class="select-row">
+        <span>Keep data for</span>
+        <select id="keep">
+          <option value="7">7 days</option>
+          <option value="14">14 days</option>
+          <option value="35">35 days</option>
+        </select>
+      </label>
+    </div>
+    <section class="block" aria-labelledby="h-ignore">
+      <div class="head"><h2 id="h-ignore">Sites never tracked</h2></div>
+      <div class="card">
+        <p class="hint">Time is not counted on these sites, and the time already recorded for them is deleted.</p>
+        <ul id="ignore" class="list compact"></ul>
+        <form id="add-ignore" class="add" autocomplete="off" novalidate>
+          <input id="ignore-host" class="grow" type="text" placeholder="bank.com" aria-label="Site to never track" spellcheck="false" autocapitalize="off">
+          <button class="secondary" type="submit">Add</button>
+        </form>
+      </div>
+    </section>
+    <section class="block" aria-labelledby="h-data">
+      <div class="head"><h2 id="h-data">Data</h2></div>
+      <div class="card">
+        <div id="clear-row" class="row-between">
+          <span class="hint">Time history and focus stats.</span>
+          <button id="clear" class="secondary danger" type="button">Delete all data</button>
+        </div>
+        <div id="clear-confirm" class="confirm" hidden>
+          <p>Delete the time history and focus stats? Limits and site lists stay.</p>
+          <div class="actions">
+            <button id="clear-yes" class="danger-solid" type="button">Yes, delete</button>
+            <button id="clear-no" class="secondary" type="button">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <p class="privacy">Only site names and minutes are stored, in this browser. Nothing is sent anywhere.</p>
+  </section>
+
+  <p id="note" role="status" aria-live="polite"></p>
+</main>
+<script src="/core/i18n.js"></script>
+<script src="/apps/siteclock/translations.js"></script>
+<script src="popup.js"></script>
+<script src="/core/back-button.js"></script>
+</body>
+</html>

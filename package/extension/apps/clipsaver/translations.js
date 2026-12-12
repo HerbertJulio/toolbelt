@@ -397,7 +397,7 @@ HubI18n.add("pt", {
   "Download cancelled.": "Download cancelado.",
   "Bridge not found. Run INSTALL.cmd from the Toolbelt package.": "Ponte não encontrada. Execute o INSTALL.cmd do pacote do Toolbelt.",
   "Bridge not found. Run INSTALL.cmd from the latest Toolbelt package.": "Ponte não encontrada. Execute o INSTALL.cmd do pacote mais recente do Toolbelt.",
-  "The local bridge reported an error.": "A ponte local informou uma falha.",
+  "The local bridge reported an error.": "A ponte local informou um erro.",
   "The bridge disconnected. Check the local installation.": "A ponte foi desconectada. Confira a instalação local.",
   "No video source confirmed.": "Nenhuma fonte de vídeo confirmada.",
   "Update the local bridge: run INSTALL.cmd from this package.": "Atualize a ponte local: execute o INSTALL.cmd deste pacote.",

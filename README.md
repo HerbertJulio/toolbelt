@@ -2,7 +2,14 @@
 
 A Chrome extension that holds several apps. Click its icon to see the app grid; turn each app on or off in **Manage apps**. New versions arrive on their own, signed.
 
-The first app is **ClipSaver**: it downloads videos from YouTube, Instagram, TikTok, Facebook, LinkedIn and thousands of other sites, with a **Download** button next to each video.
+Apps:
+
+- **ClipSaver**: downloads videos from YouTube, Instagram, TikTok, Facebook, LinkedIn and thousands of other sites, with a **Download** button next to each video.
+- **PriceTrail**: price history on product pages, a fair-price verdict, and an alert when a followed product gets cheaper.
+- **Briefing**: news on the topics you choose, from the main outlets, with a daily summary.
+- **ShopCheck**: checks a store before you buy: how old the site is, the company's CNPJ and addresses that imitate big brands.
+- **Renewals**: your subscriptions and free trials, the monthly total and a reminder before each charge.
+- **SiteClock**: time spent per site, daily limits and focus sessions (off until you turn it on).
 
 Windows only (64-bit), with Chrome, Edge or Brave.
 
