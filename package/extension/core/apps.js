@@ -139,5 +139,22 @@ globalThis.HUB_APPS = Object.freeze([
       excludeMatches: CALL_SITES,
       runAt: "document_idle"
     }]
+  },
+  {
+    id: "sitenotes",
+    name: "SiteNotes",
+    description: "A sticky note for each site that comes back when you return to it. Notes stay on your computer.",
+    version: "1.0.0",
+    icon: "apps/sitenotes/icon-128.png",
+    enabledByDefault: false,
+    popup: "apps/sitenotes/popup.html",
+    background: "apps/sitenotes/background.js",
+    translations: "apps/sitenotes/translations.js",
+    content: [{
+      js: ["core/i18n.js", "apps/sitenotes/translations.js", "apps/sitenotes/shared.js", "apps/sitenotes/page.js"],
+      matches: ["http://*/*", "https://*/*"],
+      excludeMatches: CALL_SITES,
+      runAt: "document_idle"
+    }]
   }
 ]);

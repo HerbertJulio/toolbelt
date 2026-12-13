@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>SiteNotes</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header class="top">
+  <img src="icon-32.png" width="26" height="26" alt="">
+  <div class="brand"><strong translate="no">SiteNotes</strong><span>Notes that come back to each site</span></div>
+</header>
+
+<main>
+  <p id="private" class="empty" hidden>SiteNotes does not show or save notes in private windows.</p>
+
+  <section id="editor" class="card editor" aria-label="Note for this tab" hidden>
+    <div class="where">
+      <strong id="site" translate="no"></strong>
+      <span id="path" translate="no" hidden></span>
+    </div>
+    <div class="scope" role="radiogroup" aria-label="Where the note shows">
+      <button id="scope-site" type="button" role="radio" aria-checked="true">Whole site<i class="dot" hidden></i></button>
+      <button id="scope-page" type="button" role="radio" aria-checked="false" tabindex="-1">Only this page<i class="dot" hidden></i></button>
+    </div>
+    <textarea id="text" rows="5" spellcheck="true"></textarea>
+    <div class="row">
+      <div id="colors" class="colors" role="radiogroup" aria-label="Note color"></div>
+      <span id="status" class="status" aria-live="polite"></span>
+      <button id="delete" class="secondary danger" type="button" hidden>Delete note</button>
+    </div>
+  </section>
+  <p id="nosite" class="empty" hidden>Open a website to write a note for it.</p>
+
+  <section id="all" class="block" aria-labelledby="h-all">
+    <div class="head">
+      <h2 id="h-all">All notes</h2>
+      <span id="count" class="head-note"></span>
+      <span class="tools">
+        <button id="export" class="link" type="button">Export</button>
+        <button id="import" class="link" type="button">Import</button>
+      </span>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+    </div>
+    <p id="import-hint" class="hint" hidden>Choose a SiteNotes file (.json). A note in the file replaces the same note here only when it is newer.</p>
+    <p id="note" role="status" aria-live="polite"></p>
+    <input id="search" class="search" type="search" placeholder="Search notes" aria-label="Search notes" autocomplete="off" spellcheck="false" hidden>
+    <ul id="list" class="list"></ul>
+    <p id="empty" class="empty" hidden>No notes yet. Write one above, or right-click any page and choose “Add note to this site”.</p>
+    <p id="nomatch" class="empty" hidden>No notes match your search.</p>
+  </section>
+
+  <p class="privacy">Notes stay in this browser. Nothing is sent anywhere.</p>
+</main>
+<script src="/core/i18n.js"></script>
+<script src="/apps/sitenotes/translations.js"></script>
+<script src="/apps/sitenotes/shared.js"></script>
+<script src="popup.js"></script>
+<script src="/core/back-button.js"></script>
+</body>
+</html>
