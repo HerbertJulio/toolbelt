@@ -5,7 +5,7 @@ HubI18n.add("pt", {
   // ---------- App card and header ----------
   "A quick summary of any page, without AI, and a private memory of the pages you read so you can find them again. Nothing leaves your computer.": "Um resumo rápido de qualquer página, sem IA, e uma memória particular das páginas que você leu para encontrá-las de novo. Nada sai do seu computador.",
   "Page summaries and reading memory": "Resumos de páginas e memória de leitura",
-  "Settings": "Configurações",
+  "Settings": "Ajustes",
   "Views": "Telas",
   "Summary": "Resumo",
   "Memory": "Memória",
@@ -59,7 +59,7 @@ HubI18n.add("pt", {
   "{n} ingredients": "{n} ingredientes",
   "Channel": "Canal",
   "Duration": "Duração",
-  "Published": "Publicado",
+  "Published": "Publicação",
   "The page changed. Summarize it again.": "A página mudou. Resuma de novo.",
   "Copy summary": "Copiar resumo",
   "Summary copied.": "Resumo copiado.",
