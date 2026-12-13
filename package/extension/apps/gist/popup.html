@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Gist</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header class="top">
+  <img src="icon-32.png" width="26" height="26" alt="">
+  <div class="brand"><strong translate="no">Gist</strong><span>Page summaries and reading memory</span></div>
+  <button id="open-settings" class="icon" type="button" title="Settings" aria-label="Settings" aria-pressed="false">
+    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9m4 0h3M4 17h3m4 0h9M15 5v4M9 15v4"/></svg>
+  </button>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Views">
+  <button id="tab-summary" type="button" role="tab" aria-selected="true" aria-controls="summary-view" data-view="summary">Summary</button>
+  <button id="tab-memory" type="button" role="tab" aria-selected="false" aria-controls="memory-view" data-view="memory" tabindex="-1">Memory</button>
+</nav>
+
+<main>
+  <section id="summary-view" role="tabpanel" aria-labelledby="tab-summary">
+    <div class="card page-card">
+      <div class="page-meta">
+        <strong id="page-title" translate="no"></strong>
+        <span id="page-host" translate="no"></span>
+      </div>
+      <button id="summarize" class="primary wide" type="button">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 6h14M5 11h14M5 16h8"/><path d="M17 15l1.2 2.6L21 18.8l-2.8 1.2L17 22.6l-1.2-2.6L13 18.8l2.8-1.2z" fill="currentColor" stroke="none"/></svg>
+        <span>Summarize this page</span>
+      </button>
+      <p id="cant" class="muted" hidden>Gist reads web pages only (addresses that start with http or https).</p>
+    </div>
+    <div id="result" class="result" hidden></div>
+  </section>
+
+  <section id="memory-view" role="tabpanel" aria-labelledby="tab-memory" hidden>
+    <div id="memory-off" class="card intro" hidden>
+      <div class="intro-head">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 9h5M8 12h3.5"/></svg>
+        <strong>Find the pages you read again</strong>
+      </div>
+      <p>“Where did I see that React tutorial?” Turn this on and Gist keeps a short summary and the key words of each page you read for a while, so you can search them later.</p>
+      <p class="muted">Everything stays on this computer. Gist never remembers banks, e-mail, health, government, messages, login or checkout pages, search results or incognito windows.</p>
+      <label class="switch-row">
+        <span><b>Remember the pages I read</b><small>Off until you turn it on.</small></span>
+        <input id="memory-switch" type="checkbox" role="switch">
+      </label>
+    </div>
+
+    <div id="memory-on" hidden>
+      <label class="search">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <input id="q" type="search" placeholder="Search the pages you read" autocomplete="off" spellcheck="false" aria-label="Search the pages you read">
+      </label>
+      <div class="filters">
+        <select id="days" aria-label="Period">
+          <option value="0">Any time</option>
+          <option value="7">Last 7 days</option>
+          <option value="30">Last 30 days</option>
+        </select>
+        <select id="site" aria-label="Site">
+          <option value="">All sites</option>
+        </select>
+      </div>
+      <div id="this-page" class="this-page" hidden></div>
+      <h2 id="results-title">Recently read</h2>
+      <ul id="results" class="results"></ul>
+      <div id="no-results" class="empty" hidden></div>
+    </div>
+  </section>
+
+  <section id="settings-view" hidden>
+    <button class="back-link" type="button" data-back>
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+      Back
+    </button>
+    <h2>Memory</h2>
+    <div class="card">
+      <label class="switch-row">
+        <span><b>Remember the pages I read</b><small>Gist keeps a page after about 20 seconds on screen with some scrolling, or 45 seconds. Everything stays on this computer: nothing is sent anywhere.</small></span>
+        <input id="memory-switch-2" type="checkbox" role="switch">
+      </label>
+      <div class="danger-row">
+        <span><b id="pause-title">Pause for 1 hour</b><small id="pause-info">Pages you read in the next hour are not remembered.</small></span>
+        <button id="pause" class="secondary" type="button">Pause</button>
+      </div>
+    </div>
+
+    <h2>Never remembered</h2>
+    <div class="card">
+      <ul class="rules">
+        <li>Incognito windows</li>
+        <li>Banks, brokers, payment apps and other finance sites</li>
+        <li>E-mail, chats and direct messages</li>
+        <li>Health portals and government sites</li>
+        <li>Login, account, checkout and payment pages, and pages with password or card fields</li>
+        <li>Search results, pages on your local network and personal files (Google Docs, Drive, OneDrive, Dropbox)</li>
+      </ul>
+    </div>
+
+    <h2>Sites you ignore</h2>
+    <div class="card">
+      <ul id="ignored" class="ignored"></ul>
+      <p id="ignored-empty" class="muted">None yet. Add a site, or use “Never remember this site” in the Memory tab.</p>
+      <form id="ignore-form" class="add-row">
+        <input id="ignore-input" type="text" placeholder="example.com" autocomplete="off" spellcheck="false" aria-label="Site to ignore">
+        <button class="secondary" type="submit">Add</button>
+      </form>
+    </div>
+
+    <h2>Stored pages</h2>
+    <div class="card">
+      <p id="usage" class="usage"></p>
+      <p class="muted">Gist keeps up to 5,000 pages and removes the oldest first.</p>
+      <div class="actions">
+        <button id="export" class="secondary" type="button">Export as JSON</button>
+        <button id="clear" class="secondary warn" type="button">Delete everything</button>
+      </div>
+      <div id="clear-confirm" class="confirm" hidden>
+        <span>Delete every remembered page? This cannot be undone.</span>
+        <div class="actions">
+          <button id="clear-yes" class="danger" type="button">Delete everything</button>
+          <button id="clear-no" class="secondary" type="button">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <p id="note" role="status" aria-live="polite"></p>
+</main>
+<script src="/core/i18n.js"></script>
+<script src="/apps/gist/translations.js"></script>
+<script src="text.js"></script>
+<script src="popup.js"></script>
+<script src="/core/back-button.js"></script>
+</body>
+</html>
