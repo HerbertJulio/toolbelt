@@ -44,13 +44,15 @@ Five new apps. Each one has its own section below.
 
 ## Install
 
-1. Extract the **.zip**: right-click it and choose **Extract All**.
-2. In the extracted folder, open **INSTALL.cmd**. If Windows asks whether to run it, click **Run**. If **Windows protected your PC** appears, click **More info** and then **Run anyway**.
+1. Open **Toolbelt-Setup.zip** and double-click **INSTALL.cmd**. It works straight from the .zip: the installer finds the .zip in Downloads, Desktop or Documents and extracts it by itself. If it asks you to extract first, right-click the .zip, choose **Extract All** and open **INSTALL.cmd** in the folder that appears.
+2. If Windows asks whether to run it, click **Run**. If **Windows protected your PC** appears, click **More info** and then **Run anyway**.
 3. The package already has everything: the extension, portable Python, yt-dlp, FFmpeg and Deno. The installer needs no setup and takes a few seconds.
 4. At the end, it opens a guide with pictures in Chrome for the last step: turn on **Developer mode**, click **Load unpacked** and choose the folder. Chrome does not let any program do this step by itself. The guide and the installer tell you when the extension shows up.
 5. Pin Toolbelt to the Chrome toolbar: click the puzzle piece and then the pin.
 
-To keep Windows from asking anything in step 2: before extracting, right-click the .zip, choose **Properties**, check **Unblock** and click **OK**.
+The installer speaks Portuguese when Windows is in Portuguese, and the guide when the browser is.
+
+To keep Windows from asking anything in step 2: before opening it, right-click the .zip, choose **Properties**, check **Unblock** and click **OK**.
 
 Everything goes into **%LOCALAPPDATA%\Programs\Toolbelt**, the program folder. If an earlier version is already installed, the installer upgrades it in its current folder, so Chrome keeps the extension without loading it again. The install is for your user only and needs no administrator password. Afterwards, the .zip and the extracted folder can be deleted. The installer uses your default browser; Edge and Brave also work.
 

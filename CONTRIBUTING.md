@@ -5,6 +5,7 @@ write it (with or without an AI assistant), open a pull request, and the maintai
 reviews and merges it. An automatic security check runs on every pull request before
 anything is merged.
 
+- [Fix a text or small thing without installing anything](#fix-a-text-or-small-thing-without-installing-anything)
 - [Create a new app](#create-a-new-app)
 - [Change an existing app](#change-an-existing-app)
 - [Prompt for your AI assistant](#prompt-for-your-ai-assistant)
@@ -18,6 +19,31 @@ so the rules below are strict on purpose.
 Toolbelt is free, has no ads, no accounts and no tracking. Apps follow the same idea:
 **no payments, no analytics, and the user's data stays on their own computer.**
 
+## Fix a text or small thing without installing anything
+
+For a typo, a better translation or a sentence in the docs, GitHub's website is enough. You
+only need a free [GitHub account](https://github.com/signup).
+
+1. **Open the file on GitHub** and click the **pencil** (Edit this file). Portuguese texts
+   are in each app's `translations.js`, in `package/extension/apps/<app>/`. If GitHub asks,
+   click **Fork this repository**.
+
+   ![The pencil button on a file page on GitHub](docs/images/contribute/quick-1-pencil.png)
+
+2. **Make the change** in the editor.
+3. Click **Commit changes...**, write in English what you changed, and click
+   **Propose changes**.
+
+   ![The Propose changes window with a commit message](docs/images/contribute/quick-2-propose-changes.png)
+
+4. Click **Create pull request**, say what you changed and why, and click
+   **Create pull request** again.
+
+   ![The Comparing changes page with the Create pull request button](docs/images/contribute/quick-3-create-pull-request.png)
+
+That is all: the security check runs and the maintainer reviews it
+([what happens next](#after-you-open-the-pull-request)).
+
 ## Create a new app
 
 You need a GitHub account, [Git](https://git-scm.com) (or
@@ -25,6 +51,9 @@ You need a GitHub account, [Git](https://git-scm.com) (or
 [Node.js](https://nodejs.org). Windows, macOS or Linux all work for writing an app.
 
 1. **Fork** this repository on GitHub (the **Fork** button, top right) and clone your fork.
+
+   ![The Fork button on the repository page](docs/images/contribute/01-fork.png)
+
 2. **Create a branch** for your app, for example `app/notes`:
 
    ```sh
@@ -41,17 +70,28 @@ You need a GitHub account, [Git](https://git-scm.com) (or
    Add `--page` if your app needs to run on web pages, and `--accent "#ffb86b"` to pick
    its color.
 
+   <img src="docs/images/contribute/02-new-app.png" width="960" alt="A terminal running dev/new_app.py and its output">
+
 4. **Build the app** in `package/extension/apps/<id>/`. If you use an AI assistant, paste
    the prompt in [the next section](#prompt-for-your-ai-assistant).
 5. **Try it in Chrome**: open `chrome://extensions`, turn on **Developer mode**, click
    **Load unpacked** and pick the `package/extension` folder. Use a separate Chrome profile
    if you already have Toolbelt installed. Open Toolbelt → **Manage apps**, turn your app
    on, and use it in English and in Português (**Manage apps → Language**).
+
+   ![The Load unpacked button in chrome://extensions](docs/images/install/07-load-unpacked.png)
+
+   <img src="docs/images/contribute/03-manage-apps.png" width="400" alt="Manage apps with the switch of the new Notes app turned on">
+
 6. **Run the checks** until they pass:
 
    ```sh
    python dev/security_check.py --base origin/main
    ```
+
+   It must end with `0 error(s)` and `Security check passed.`
+
+   <img src="docs/images/contribute/04-security-check.png" width="960" alt="A terminal running dev/security_check.py: 0 errors, security check passed">
 
 7. **Commit and push** your branch to your fork:
 
@@ -64,6 +104,8 @@ You need a GitHub account, [Git](https://git-scm.com) (or
 8. **Open the pull request**: GitHub shows a **Compare & pull request** button on your fork.
    Fill in the checklist in the description. The security check runs by itself; the
    maintainer reviews, asks for changes if needed, merges, and publishes the next version.
+
+   ![The Compare & pull request button on your fork](docs/images/contribute/05-compare-pull-request.png)
 
 Do not change the version numbers (`manifest.json`, `apps.js`): the maintainer sets them
 when publishing. Do not add release files.
@@ -183,7 +225,10 @@ The details are in [`dev/README.md`](dev/README.md) (**Add a new app**, the **Hu
 ## After you open the pull request
 
 1. The **Security check** runs. If it fails, open its log, fix the ERRORs, and push again
-   to the same branch: the check runs again.
+   to the same branch: the check runs again. A green check means it passed:
+
+   ![A passed Security check run on GitHub](docs/images/contribute/06-security-check-passed.png)
+
 2. The maintainer reviews the code, tries the app, and may ask for changes.
 3. When it is merged, the maintainer publishes a new Toolbelt version. Everyone with
    Toolbelt receives your app (turned off until each person turns it on).
