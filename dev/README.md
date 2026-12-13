@@ -39,10 +39,14 @@ package/                       what users get
   tools/                       portable Python, yt-dlp, FFmpeg, Deno (full installer only, not in git)
 dev/
   publish.py                   builds the signed package and creates the GitHub Release
+  new_app.py                   creates the skeleton of a new app and registers it
+  security_check.py            security and policy checks (run by CI on every pull request)
   out/<version>/               generated files (not in git)
 ```
 
 ## Add a new app
+
+Quickest start: `python dev/new_app.py <id> "<Name>"` creates steps 1 to 4 for you (add `--page` for a page script). Contributors outside the project follow [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 1. Create `package/extension/apps/<id>/`. The `<id>` uses only lowercase letters, digits and hyphens.
 2. Add a 128×128 icon (`icon-128.png`) and the app's pages and scripts.

@@ -1,47 +1,71 @@
 name: Security check
 
-# Runs on every pull request (including from forks) and on pushes to main.
-# A pull_request run gets a read-only token and no repository secrets, so a third-party
-# contribution can be checked safely without giving it any privilege.
+# Runs on every pull request (forks included), on pushes to main, and on demand.
+#
+# Pull requests use pull_request_target so that the workflow and the checker always come
+# from the base branch: a pull request cannot edit them to make itself pass. The code under
+# review is checked out separately and only read (parsed, scanned), never executed or
+# installed. The token is read-only and no secrets are used.
 
 on:
-  pull_request:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: security-${{ github.workflow }}-${{ github.ref }}
+  group: security-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       GITLEAKS_VERSION: "8.30.1"
       GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
     steps:
-      - name: Check out the full history
+      - name: Check out the trusted checker (base branch)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: trusted
+          persist-credentials: false
 
-      - name: Check JavaScript syntax (node --check)
+      - name: Check out the code under review (read only, never run)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'pull_request_target' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.sha }}
+          path: review
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch the base commit for the diff
+        if: github.event_name == 'pull_request_target'
+        run: git -C review fetch --no-tags origin "$BASE_SHA"
+
+      - name: Check JavaScript syntax (node --check only parses)
         run: |
           set -euo pipefail
           node --version
-          count=$(find package/extension -name '*.js' | wc -l)
-          echo "Checking $count JavaScript files..."
-          find package/extension -name '*.js' -print0 | xargs -0 -r -n1 node --check
+          find review/package/extension -name '*.js' -print0 | xargs -0 -r -n1 node --check
           echo "All JavaScript files parsed."
 
-      - name: Policy and safety scan (dev/security_check.py)
+      - name: Policy and safety scan (trusted dev/security_check.py)
         run: |
           set -euo pipefail
-          python3 --version
-          python3 dev/security_check.py
+          if [ "${{ github.event_name }}" = "pull_request_target" ]; then
+            python3 trusted/dev/security_check.py --root review --base "$BASE_SHA" --author-association "$AUTHOR_ASSOCIATION"
+          else
+            python3 trusted/dev/security_check.py --root review
+          fi
 
       - name: Download gitleaks (pinned, checksum verified)
         run: |
@@ -52,13 +76,11 @@ jobs:
           tar -xzf gitleaks.tar.gz gitleaks
           ./gitleaks version
 
-      - name: Scan working tree for secrets
-        run: ./gitleaks dir . --config .gitleaks.toml --no-banner --redact --exit-code 1
+      - name: Scan the files for secrets
+        run: ./gitleaks dir review --config trusted/.gitleaks.toml --no-banner --redact --exit-code 1
 
       - name: Scan the pull request's commits for secrets
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request_target'
         run: |
-          set -euo pipefail
-          ./gitleaks git . \
-            --config .gitleaks.toml --no-banner --redact --exit-code 1 \
-            --log-opts="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+          ./gitleaks git review --config trusted/.gitleaks.toml --no-banner --redact --exit-code 1 \
+            --log-opts="${BASE_SHA}..${HEAD_SHA}"
