@@ -1,12 +1,16 @@
 // PriceTrail service worker code: stores the price history of product pages, works out a verdict
 // (high / normal / good price) and checks followed products on an alarm, with a notification when the price drops.
+// When a product page is opened it also compares other stores (compare.js) and loads older prices from the Internet Archive.
+importScripts("/apps/pricetrail/compare.js");
 (() => {
   "use strict";
   const APP = "pricetrail", INDEX = "pricetrail/index", ITEM = "pricetrail/p/", OLD = "pricetrail/products";
-  const PREFS = "pricetrail/prefs", DISMISSED = "pricetrail/dismissed";
+  const PREFS = "pricetrail/prefs", DISMISSED = "pricetrail/dismissed", CMP = "pricetrail/cmp/", BACKOFF = "pricetrail/backoff";
+  const {STORES, query, pick, gtin} = PriceTrailCompare;
   const ALARM = "pricetrail-check", HOUR = 36e5, DAY = 864e5;
   const MAX_POINTS = 365, MAX_PRODUCTS = 300, CHECK_EVERY = [60, 180, 360, 720, 1440];
   const local = chrome.storage.local;
+  const comparing = new Map(), archiving = new Map(); // product key -> running job
   const BLOCKED = "The store blocked the automatic check. Open the product page to update the price.";
   const NO_PRICE = "The price was not found on the product page. Open it to update the price.";
   const OTHER_CURRENCY = "The store showed the price in another currency. Open the product page to update the price.";
@@ -171,6 +175,8 @@
 
   // ---------- History, verdict and discount check ----------
   // Points are [time, price] or [time, price, was] when the store showed a "was" price.
+  // Points from Internet Archive copies of the page are [time, price, was or 0, 1].
+  const archived = pt => pt[3] === 1;
   // Over the cap, every other point of the oldest half goes, keeping that half's lowest and highest points.
   function thin(h) {
     const half = Math.floor(h.length / 2);
@@ -182,7 +188,7 @@
   // A point is added when the price changed or 6 hours passed; a new "was" price updates the last point.
   function addPoint(p, price, now, was = 0) {
     const h = p.history, last = h[h.length - 1];
-    if (last && last[1] === price && now - last[0] < 6 * HOUR) {
+    if (last && !archived(last) && last[1] === price && now - last[0] < 6 * HOUR) {
       if ((last[2] || 0) === was) return false;
       if (was) last[2] = was; else last.length = 2;
       return true;
@@ -198,7 +204,9 @@
     let max = 0;
     for (const pt of h) max = Math.max(max, pt[1]);
     if (last[0] - h[0][0] >= 14 * DAY && was > max) {
-      return {tag:"Discount looks inflated", text:"The 'was' price ({was}) never appeared in your history since {date}. Highest seen: {max}.", was, date:h[0][0], max};
+      const text = h.some(archived) ? "The 'was' price ({was}) never appeared in the price history since {date}, Internet Archive copies included. Highest seen: {max}."
+        : "The 'was' price ({was}) never appeared in your history since {date}. Highest seen: {max}.";
+      return {tag:"Discount looks inflated", text, was, date:h[0][0], max};
     }
     // The latest rise (2% or more) of the last 30 days that the current price only undoes.
     for (let i = h.length - 2; i >= 1; i--) {
@@ -229,8 +237,11 @@
     }
     else if (current >= average * 1.1) { verdict = "high"; reason = {text:"{pct}% above the average price", pct:pct(current / average - 1)}; }
     else { verdict = "normal"; reason = {text:"{pct}% above the lowest price seen", pct:pct(vsLowest)}; }
+    // Where the points come from: this computer since liveSince, and the Internet Archive between from and to.
+    const old = h.filter(archived), liveSince = h.find(pt => !archived(pt))?.[0] || first[0];
     return {points:h.length, current, currentAt:last[0], was:last[2] || 0, lowest:lo[1], lowestAt:lo[0], highest:hi[1], highestAt:hi[0], average,
-      changeVsLowest:Math.round(vsLowest * 1000) / 1000, since:first[0], verdict, reason, discount:discountCheck(h)};
+      changeVsLowest:Math.round(vsLowest * 1000) / 1000, since:first[0], liveSince, verdict, reason, discount:discountCheck(h),
+      archived:old.length ? {count:old.length, from:old[0][0], to:old[old.length - 1][0]} : null};
   }
 
   // ---------- Storage: a small index plus one key per product, writes in a queue ----------
@@ -286,7 +297,7 @@
         for (const [k, p] of puts) set[itemKey(k)] = p;
         if (indexChanged) set[INDEX] = idx;
         if (Object.keys(set).length) await local.set(set);
-        if (drops.size) await local.remove([...drops].map(itemKey));
+        if (drops.size) await local.remove([...drops].flatMap(k => [itemKey(k), CMP + k]));
         return out;
       } catch (e) { index = null; throw e; } // reload the index from storage next time
     });
@@ -301,10 +312,13 @@
   }
   // Mercado Livre refuses automatic checks; other stores count as blocking after 3 blocked checks in a row.
   const blocksChecks = p => p.key.startsWith("mlb:") || isMercadoLivre(hostOf(p.url)) || (p.blocked || 0) >= 3;
-  const view = p => p && {product:p, stats:stats(p), blockedStore:blocksChecks(p)};
+  const view = p => p && {product:p, stats:stats(p), blockedStore:blocksChecks(p), archiving:archiving.has(p.key)};
 
+  // compare: look the product up in other stores; storesOff: stores the user turned off; archive: Internet Archive lookups.
   let prefs = null;
-  const cleanPrefs = (v = {}) => ({checkEvery:CHECK_EVERY.includes(v.checkEvery) ? v.checkEvery : 180, showCard:v.showCard !== false});
+  const STORE_IDS = STORES.map(s => s.id);
+  const cleanPrefs = (v = {}) => ({checkEvery:CHECK_EVERY.includes(v.checkEvery) ? v.checkEvery : 180, showCard:v.showCard !== false,
+    compare:v.compare !== false, storesOff:Array.isArray(v.storesOff) ? STORE_IDS.filter(id => v.storesOff.includes(id)) : [], archive:v.archive !== false});
   async function getPrefs() {
     if (!prefs) prefs = cleanPrefs((await local.get(PREFS))[PREFS]);
     return prefs;
@@ -321,8 +335,10 @@
     const key = text(p.key, 300), url = httpUrl(p.url), price = parsePrice(Number(p.price));
     if (!key || !url || !price) return null;
     const host = new URL(url).hostname.replace(/^www\./, "");
+    const ids = {}, raw = p.ids && typeof p.ids === "object" ? p.ids : {};
+    for (const [k, v] of [["gtin", gtin(raw.gtin)], ["mpn", text(raw.mpn, 60)], ["brand", text(raw.brand, 60)]]) if (v) ids[k] = v;
     return {key, url, price, was:sane(parsePrice(Number(p.was)), price), title:text(p.title, 300) || host, image:httpUrl(p.image),
-      store:text(p.store, 100) || host, currency:cleanCurrency(p.currency) || "BRL"};
+      store:text(p.store, 100) || host, currency:cleanCurrency(p.currency) || "BRL", ids};
   }
   async function seen(raw, tabId) {
     const d = cleanProduct(raw);
@@ -335,8 +351,9 @@
         firstSeen:now, lastSeen:now, history:[], watch:null, checkedAt:0, checkError:"", blocked:0, skipUntil:0};
       // The page shows a new currency: the old history no longer compares.
       if (p.currency !== d.currency) { p.currency = d.currency; p.history = []; }
-      const meta = p.url !== d.url || p.title !== d.title || (d.image && p.image !== d.image) || p.store !== d.store;
-      Object.assign(p, {url:d.url, title:d.title, store:d.store, image:d.image || p.image});
+      const ids = Object.keys(d.ids).length ? d.ids : p.ids || {};
+      const meta = p.url !== d.url || p.title !== d.title || (d.image && p.image !== d.image) || p.store !== d.store || JSON.stringify(ids) !== JSON.stringify(p.ids || {});
+      Object.assign(p, {url:d.url, title:d.title, store:d.store, image:d.image || p.image, ids});
       const changed = addPoint(p, d.price, now, d.was);
       if (changed) p.checkError = "";
       // Fewer writes: nothing changed but the time, and it was recent.
@@ -347,7 +364,9 @@
       return p;
     });
     const dismissed = (await chrome.storage.session.get(DISMISSED))[DISMISSED]?.[tabId] || [];
-    return {...view(record), showCard:(await getPrefs()).showCard, dismissed:dismissed.includes(d.key)};
+    const pr = await getPrefs();
+    return {...view(record), showCard:pr.showCard, dismissed:dismissed.includes(d.key), compareOn:pr.compare && record.currency === "BRL",
+      archiveWanted:archiveWanted(record, pr)};
   }
   async function dismiss(key, tabId) {
     const all = (await chrome.storage.session.get(DISMISSED))[DISMISSED] || {};
@@ -445,7 +464,7 @@
         const r = await checkOne(p.key).catch(() => null);
         if (r?.product.checkError) failed++; else if (r) checked++;
       }
-    } finally { running = false; Hub.idle(); }
+    } finally { running = false; if (!comparing.size && !archiving.size) Hub.idle(); }
     return {checked, failed, skipped};
   }
   async function scheduleChecks(restart = false) {
@@ -472,18 +491,193 @@
     const products = await getProducts([...followed, ...recent]);
     return {products:products.map(view), total:keys.length, followed:followed.length, prefs:await getPrefs()};
   }
-  // Removes every product, including keys the index may have lost track of.
+  // Removes every product, including keys the index may have lost track of, and the store comparisons.
   function clearAll() {
     return change(async tx => {
       for (const k of Object.keys(tx.index)) tx.drop(k);
-      const stray = Object.keys(await local.get(null)).filter(k => k.startsWith(ITEM)).map(k => k.slice(ITEM.length));
-      for (const k of stray) tx.drop(k);
+      const all = Object.keys(await local.get(null));
+      for (const k of all.filter(k => k.startsWith(ITEM))) tx.drop(k.slice(ITEM.length));
+      await local.remove([BACKOFF, ...all.filter(k => k.startsWith(CMP))]);
       return {};
     });
   }
+  // Long jobs keep the core from reloading the extension (it waits for settle) and, with an extension call every
+  // 20 s, keep the service worker from stopping while it waits on a slow server.
+  let keepalive = 0;
+  const hold = () => { if (!keepalive) keepalive = setInterval(() => { chrome.runtime.getPlatformInfo().catch(() => {}); }, 20000); };
+  const settle = () => {
+    if (comparing.size || archiving.size) return;
+    clearInterval(keepalive); keepalive = 0;
+    if (!running) Hub.idle();
+  };
+
+  // ---------- Other stores (only when a product page is opened, never from the alarm) ----------
+  // One search per store and product every 6 hours, 3 stores at a time, 8 s each. A store that refuses or shows a
+  // captcha is left alone for 24 hours. The search words go only to the stores themselves.
+  const CMP_TTL = 6 * HOUR, STORE_NAMES = Object.fromEntries(STORES.map(s => [s.id, s.name]));
+  async function fetchText(url, cookies, ms) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms);
+    try {
+      const r = await fetch(url, {credentials:cookies ? "include" : "omit", cache:"no-store", redirect:"follow", signal:ctl.signal,
+        headers:{Accept:"text/html,application/json;q=0.9,*/*;q=0.8"}});
+      return {status:r.status, url:r.url, text:await r.text()};
+    } finally { clearTimeout(timer); }
+  }
+  async function searchStore(store, words, code) {
+    // A store that needs cookies is only asked once the user has been to it in this browser.
+    if (store.cookies && !(await chrome.cookies.getAll({domain:store.host}).catch(() => [])).length) return {status:"visit"};
+    try {
+      const r = await fetchText(store.url(words, store.byGtin ? code : ""), store.cookies, 8000);
+      const list = r.status < 400 ? store.parse(r.text) : null;
+      if (list) return {status:list.length ? "ok" : "none", list};
+      // Refused, a captcha, or a bot check page (Akamai "bm-verify", Cloudflare) instead of results.
+      const blocked = [401, 403, 429, 503].includes(r.status) || looksBlocked(r.text) || /verification|captcha|challenge/i.test(r.url)
+        || /bm-verify|\/_sec\/verify|akam-logo|akamai-bot|challenge/i.test(r.text.slice(0, 20000));
+      return {status:blocked ? "blocked" : "error"};
+    } catch { return {status:"error"}; }
+  }
+  // The rows the page and the popup show: store names added, stores the user turned off left out.
+  function shown(c, pr) {
+    if (!c) return null;
+    const on = r => !pr.storesOff.includes(r.store), named = r => ({...r, storeName:STORE_NAMES[r.store] || r.store});
+    return {...c, same:c.same.filter(on).map(named), similar:c.similar.filter(on).map(named)};
+  }
+  async function cachedCompare(key) {
+    const c = (await local.get(CMP + key))[CMP + key];
+    return c && Date.now() - c.at < CMP_TTL ? c : null;
+  }
+  async function compare(key) {
+    const pr = await getPrefs();
+    if (!pr.compare) throw Error("Store comparison is turned off.");
+    const cached = await cachedCompare(key);
+    if (cached) return shown(cached, pr);
+    if (!comparing.has(key)) { hold(); comparing.set(key, runCompare(key, pr).finally(() => { comparing.delete(key); settle(); })); }
+    return shown(await comparing.get(key), pr);
+  }
+  async function runCompare(key, pr) {
+    const p = await getProduct(key);
+    if (!p) throw Error("This product is no longer in the history.");
+    if (p.currency !== "BRL") return {at:Date.now(), same:[], similar:[], status:{}};
+    const now = Date.now(), host = hostOf(p.url), backoff = (await local.get(BACKOFF))[BACKOFF] || {};
+    const todo = STORES.filter(s => !pr.storesOff.includes(s.id) && !host.endsWith(s.host));
+    const words = query(p.title, p.ids?.brand), status = {}, found = {};
+    let next = 0, blocked = false;
+    const worker = async () => {
+      while (next < todo.length) {
+        const s = todo[next++];
+        if ((backoff[s.id] || 0) > now) { status[s.id] = "paused"; continue; }
+        const r = await searchStore(s, words, p.ids?.gtin);
+        status[s.id] = r.status;
+        if (r.list) found[s.id] = r.list;
+        if (r.status === "blocked") { backoff[s.id] = Date.now() + DAY; blocked = true; }
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    if (blocked) await local.set({[BACKOFF]:Object.fromEntries(Object.entries(backoff).filter(([, t]) => t > Date.now()))});
+    const price = p.history[p.history.length - 1][1];
+    const out = {at:Date.now(), query:words, price, status,
+      ...pick({title:p.title, price, brand:p.ids?.brand, gtin:p.ids?.gtin, mpn:p.ids?.mpn, url:p.url}, found)};
+    // Kept for 6 hours when at least one store answered; otherwise the next visit tries again.
+    if (Object.values(status).some(s => s === "ok" || s === "none") && await getProduct(key)) await local.set({[CMP + key]:out});
+    return out;
+  }
+
+  // ---------- Older prices from the Internet Archive ----------
+  // Once per product, when it has little history: at most one copy of the page per week and 24 copies in all,
+  // one request at a time with a pause in between. Points are marked as archived (see addPoint).
+  // Copies from the last year only: older prices would skew the verdict.
+  const ARCHIVE_MAX = 24, ARCHIVE_SPAN = 365 * DAY, WEEK = 7 * DAY, WAYBACK = "https://web.archive.org";
+  function archiveWanted(p, pr) {
+    if (!pr.archive || archiving.has(p.key)) return false;
+    if (p.archive && !(p.archive.error && Date.now() - p.archive.at > DAY)) return false;
+    const live = p.history.filter(pt => !archived(pt));
+    return live.length < 10 || Date.now() - (live[0]?.[0] || 0) < 30 * DAY;
+  }
+  // The address prefix the archive is asked for, and the test that a saved address is this product's page.
+  function archiveTarget(url) {
+    const u = new URL(url), bare = h => h.replace(/^www\./, "");
+    let path = u.pathname.replace(/\/+$/, "");
+    if (isKabum(u.hostname)) path = /^\/produto\/\d+/.exec(path)?.[0] || path;
+    if (isAmazon(u.hostname)) path = "/dp/" + (/\/dp\/([A-Z0-9]{10})/.exec(path)?.[1] || "");
+    return {prefix:u.hostname + path, match(original) {
+      try { const o = new URL(original); return bare(o.hostname) === bare(u.hostname) && (o.pathname.replace(/\/+$/, "") === path || o.pathname.startsWith(path + "/")); }
+      catch { return false; }
+    }};
+  }
+  const stamp = ts => { const m = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)/.exec(ts); return m ? Date.UTC(m[1], m[2] - 1, m[3], m[4], m[5], m[6]) : 0; };
+  // The newest copy of each week, then at most 24 spread evenly from the oldest to the newest.
+  function sampleCopies(rows, match, since = 0) {
+    const weeks = new Map();
+    for (const [ts, original] of rows) {
+      const t = stamp(String(ts)), w = Math.floor(t / WEEK);
+      if (t >= since && t && match(original) && !(weeks.get(w)?.t > t)) weeks.set(w, {t, ts, original});
+    }
+    const all = [...weeks.values()].sort((a, b) => a.t - b.t);
+    return all.length <= ARCHIVE_MAX ? all : Array.from({length:ARCHIVE_MAX}, (_, i) => all[Math.round(i * (all.length - 1) / (ARCHIVE_MAX - 1))]);
+  }
+  // Adds archived points in time order, skipping any within 12 hours of a point already there.
+  function mergeArchived(h, points) {
+    for (const [t, price, was] of points) if (!h.some(pt => Math.abs(pt[0] - t) < 12 * HOUR)) h.push([t, price, was || 0, 1]);
+    h.sort((a, b) => a[0] - b[0]);
+    while (h.length > MAX_POINTS) thin(h);
+  }
+  async function archive(key, force = false) {
+    const p = await getProduct(key);
+    if (!p) throw Error("This product is no longer in the history.");
+    const pr = await getPrefs();
+    if (force ? !pr.archive || archiving.has(key) || (p.archive && !p.archive.error) : !archiveWanted(p, pr)) return archiving.get(key) || view(p);
+    hold();
+    archiving.set(key, runArchive(p).finally(() => { archiving.delete(key); settle(); }));
+    return archiving.get(key);
+  }
+  // The archive is sometimes "temporarily offline" (502-504): one more try after a pause.
+  async function wayback(url, ms) {
+    let r = await fetchText(url, false, ms);
+    if ([502, 503, 504].includes(r.status)) { await new Promise(ok => setTimeout(ok, 8000)); r = await fetchText(url, false, ms); }
+    return r;
+  }
+  async function runArchive(p) {
+    const pause = () => new Promise(r => setTimeout(r, 1200 + Math.random() * 600));
+    const target = archiveTarget(p.url), current = p.history[p.history.length - 1][1];
+    const save = (points, done) => change(async tx => {
+      const q = await tx.get(p.key);
+      if (!q) return null;
+      if (points.length) mergeArchived(q.history, points);
+      if (done) q.archive = done;
+      tx.put(q);
+      return view(q);
+    });
+    let rows;
+    try {
+      const r = await wayback(`${WAYBACK}/cdx/search/cdx?url=${encodeURIComponent(target.prefix)}&matchType=prefix&output=json`
+        + "&filter=statuscode:200&fl=timestamp,original&collapse=timestamp:8&limit=5000&from="
+        + new Date(Date.now() - ARCHIVE_SPAN).toISOString().slice(0, 10).replace(/-/g, ""), 90000); // the index can take a minute
+      if (r.status !== 200) return save([], {at:Date.now(), error:true, status:r.status});
+      rows = (JSON.parse(r.text || "[]") || []).slice(1); // the first row is the header
+    } catch { return save([], {at:Date.now(), error:true}); }
+    const copies = sampleCopies(rows, target.match, Date.now() - ARCHIVE_SPAN);
+    let points = [], found = 0, tried = 0, error = false;
+    for (const c of copies) {
+      if (!Hub.isEnabled(APP)) { error = true; break; }
+      await pause();
+      tried++;
+      try {
+        const r = await wayback(`${WAYBACK}/web/${c.ts}id_/${c.original}`, 30000);
+        if (r.status === 429 || r.status >= 500) { error = true; break; }
+        const f = r.status === 200 ? priceFromHtml(r.text, c.original) : null;
+        // Same currency and a believable price only: an old page may show something else entirely.
+        if (f && (!f.currency || f.currency === p.currency) && f.price > current / 4 && f.price < current * 4) { points.push([c.t, f.price, f.was]); found++; }
+      } catch { error = true; break; }
+      if (points.length >= 6) { await save(points); points = []; }
+    }
+    const times = copies.map(c => c.t);
+    return save(points, error && tried < copies.length ? {at:Date.now(), error:true, found}
+      : {at:Date.now(), found, tried, from:times[0] || 0, to:times[times.length - 1] || 0});
+  }
 
   // ---------- Messages ----------
-  const PAGE_OPS = ["seen", "get", "watch", "dismiss"], POPUP_OPS = ["list", "get", "watch", "remove", "checkNow", "prefs", "clear"];
+  const PAGE_OPS = ["seen", "get", "watch", "dismiss", "compare", "archive"];
+  const POPUP_OPS = ["list", "get", "watch", "remove", "checkNow", "prefs", "clear", "compare", "archive"];
   chrome.runtime.onMessage.addListener((m, s, respond) => {
     if (typeof m?.op !== "string" || !m.op.startsWith(APP + ".")) return;
     const op = m.op.slice(APP.length + 1);
@@ -496,7 +690,10 @@
     let action;
     if (op === "seen") action = seen(m.product, s.tab.id);
     else if (op === "dismiss") action = dismiss(key, s.tab.id);
-    else if (op === "get") action = Promise.all([getProduct(key), getPrefs()]).then(([p, pr]) => ({...view(p), prefs:pr}));
+    else if (op === "get") action = Promise.all([getProduct(key), getPrefs(), cachedCompare(key)])
+      .then(([p, pr, c]) => ({...view(p), prefs:pr, comparison:pr.compare ? shown(c, pr) : null, comparing:comparing.has(key)}));
+    else if (op === "compare") action = compare(key);
+    else if (op === "archive") action = archive(key, popup);
     else if (op === "watch") action = watch(key, m.on === true, m.target);
     else if (op === "list") action = list();
     else if (op === "remove") action = change(tx => { tx.drop(key); return {}; });
@@ -528,7 +725,7 @@
   Hub.register(APP, {
     enable: () => scheduleChecks(),
     disable: () => chrome.alarms.clear(ALARM),
-    busy: () => running
+    busy: () => running || comparing.size > 0 || archiving.size > 0
   });
   void Hub.ready.then(() => { if (Hub.isEnabled(APP)) return scheduleChecks(); }).catch(() => {});
 })();

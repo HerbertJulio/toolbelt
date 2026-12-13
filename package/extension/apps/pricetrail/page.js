@@ -56,6 +56,14 @@
     else if (offer.offers) offerPrices(offer.offers, out, depth + 1);
     return out;
   }
+  const str = v => typeof v === "string" || typeof v === "number" ? String(v).trim() : "";
+  const brandName = b => Array.isArray(b) ? brandName(b[0]) : b && typeof b === "object" ? str(b.name) : str(b);
+  // What other stores can match: GTIN/EAN, the maker's part number and the brand.
+  function idsOf(p) {
+    const offer = [].concat(p.offers || [])[0] || {};
+    const code = ["gtin13", "gtin", "gtin12", "gtin14", "gtin8"].map(k => str(p[k]) || str(offer[k])).find(Boolean) || "";
+    return {gtin:code, mpn:str(p.mpn) || str(p.model) || str(p.model?.name), brand:brandName(p.brand)};
+  }
   const firstImage = v => typeof v === "string" ? v : Array.isArray(v) ? firstImage(v[0]) : v && typeof v === "object" ? firstImage(v.url || v.contentUrl) : "";
   // The first offer in BRL, else the first offer. Three or more different products means a listing, not a product page.
   function fromJsonLd(blocks) {
@@ -65,7 +73,7 @@
       let offers = offerPrices(p.offers);
       if (!offers.length && p.hasVariant) offers = offerPrices([].concat(p.hasVariant).map(v => v?.offers));
       const best = offers.find(o => o.currency === "BRL") || offers[0];
-      if (best) return {...best, name:typeof p.name === "string" ? p.name : "", image:firstImage(p.image)};
+      if (best) return {...best, name:typeof p.name === "string" ? p.name : "", image:firstImage(p.image), ids:idsOf(p)};
     }
     return null;
   }
@@ -140,6 +148,25 @@
     }
     return null;
   }
+  // Identifiers shown as text: Amazon's detail tables, else schema.org microdata.
+  function shownIds(host) {
+    const ids = {};
+    if (isAmazon(host)) {
+      for (const r of document.querySelectorAll("#productDetails_techSpec_section_1 tr, #productDetails_detailBullets_sections1 tr, #productOverview_feature_div tr, #detailBullets_feature_div li")) {
+        const cells = r.matches("tr") ? [...r.querySelectorAll("th, td")] : [...r.querySelectorAll(".a-list-item > span")];
+        if (cells.length < 2) continue;
+        const label = cells[0].textContent.replace(/[\s\u200e\u200f:]+/g, " ").trim(), value = cells[cells.length - 1].textContent.replace(/[\s\u200e\u200f]+/g, " ").trim();
+        if (/identifica..o de com.rcio internacional|^(gtin|ean|upc)\b/i.test(label)) ids.gtin ||= value;
+        else if (/^(marca|nome da marca|brand)$/i.test(label)) ids.brand ||= value;
+        else if (/n.mero do modelo|n.mero da pe.a|model number|part number/i.test(label)) ids.mpn ||= value;
+      }
+    }
+    const item = s => { const e = $(s); return e ? (e.getAttribute("content") || e.querySelector('[itemprop="name"]')?.textContent || e.textContent || "").trim().slice(0, 80) : ""; };
+    ids.gtin ||= item('[itemprop="gtin13"],[itemprop="gtin"],[itemprop="gtin12"],[itemprop="gtin14"],[itemprop="gtin8"]');
+    ids.mpn ||= item('[itemprop="mpn"]');
+    ids.brand ||= item('[itemprop="brand"]');
+    return ids;
+  }
   // Key: Amazon ASIN, Mercado Livre item id, else the canonical address (host + path, no query).
   function identity(host) {
     const here = new URL(location.href), urls = [absolute($('link[rel="canonical"]')?.getAttribute("href")), absolute(content('meta[property="og:url"]'))]
@@ -166,7 +193,9 @@
     if (!found) return null;
     const id = identity(host);
     const fallback = /\.br$/.test(host) || /^pt/i.test(document.documentElement.lang) ? "BRL" : "USD";
-    return {...id, price:found.price, was:wasFromDom(host, found.price, ld), currency:found.currency || ld?.currency || fallback,
+    const ids = shownIds(host), ldIds = ld?.ids || {};
+    for (const k of ["gtin", "mpn", "brand"]) if (ldIds[k]) ids[k] = ldIds[k];
+    return {...id, ids, price:found.price, was:wasFromDom(host, found.price, ld), currency:found.currency || ld?.currency || fallback,
       title:(ld?.name || content('meta[property="og:title"]') || document.title || "").replace(/\s+/g, " ").trim().slice(0, 300),
       image:absolute(ld?.image) || absolute(content('meta[property="og:image"]')), store:host.replace(/^www\./, "")};
   }
@@ -188,10 +217,28 @@
     try {
       const data = await send("seen", {product});
       if (!data?.product || dead) return;
-      state = {...data, detected:product};
+      const again = state?.product.key === data.product.key;
+      state = {...data, detected:product, cmp:again ? state.cmp : null, cmpBusy:again && state.cmpBusy, archBusy:again && state.archBusy};
       if (data.dismissed) hidden.add(product.key);
       render();
+      extras();
     } catch {}
+  }
+  // Other stores and older prices: only for a card the user can see. The service worker caches and limits both.
+  function extras() {
+    if (!state || !state.showCard || hidden.has(state.product.key)) return;
+    const key = state.product.key, mine = () => !dead && state?.product.key === key;
+    if (state.compareOn && !state.cmp && !state.cmpBusy) {
+      state.cmpBusy = true; render();
+      send("compare", {key}).then(c => { if (mine()) state.cmp = c || {same:[], similar:[], status:{}}; })
+        .catch(() => { if (mine()) state.cmp = {failed:true, same:[], similar:[], status:{}}; })
+        .finally(() => { if (mine()) { state.cmpBusy = false; render(); } });
+    }
+    if (state.archiveWanted && !state.archBusy) {
+      state.archBusy = true; state.archiveWanted = false; render();
+      send("archive", {key}).then(v => { if (mine() && v?.product) Object.assign(state, {product:v.product, stats:v.stats}); })
+        .catch(() => {}).finally(() => { if (mine()) { state.archBusy = false; render(); } });
+    }
   }
   function later(fn, ms) { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); }
   function clearLater() { for (const t of timers) clearTimeout(t); timers.clear(); }
@@ -249,8 +296,8 @@ svg{display:block;flex:none}
 .open .verdict{color:var(--v);font-weight:600}
 .x{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:var(--muted)}
 .x:hover,.close:hover{background:var(--raise);color:var(--ink)}
-.card{width:300px;display:grid;gap:10px;padding:12px;border-radius:14px;background:var(--card);border:1px solid var(--line);
-  box-shadow:0 4px 10px #00000052,0 18px 44px #00000052;animation:in .16s ease-out}
+.card{width:300px;max-height:calc(100vh - 40px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;display:grid;gap:10px;padding:12px;
+  border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:0 4px 10px #00000052,0 18px 44px #00000052;animation:in .16s ease-out}
 .head{display:flex;align-items:center;gap:8px}
 .head strong{font-size:13px;font-weight:700;letter-spacing:-.1px}
 .head .store{flex:1;min-width:0;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -285,8 +332,27 @@ input[role=switch]:checked::after{transform:translateX(16px);background:var(--am
 .flag{display:grid;gap:3px;padding:8px 10px;border-radius:9px;background:#ffb5471a;border:1px solid #ffb54740;font-size:12px;line-height:1.4}
 .flag b{color:var(--amber);font-weight:650}
 .hint.bad{color:#ff9f88}
+.arch{display:flex;align-items:center;gap:6px;margin:-6px 0 0;font-size:12px;color:var(--muted)}
+.arch svg{color:var(--amber)}
+.cmp{display:grid;gap:6px;padding-top:2px}
+.cmp h3{margin:4px 0 0;font-size:12px;font-weight:650;letter-spacing:.3px;text-transform:uppercase;color:var(--muted)}
+.cmp .note{margin:0;font-size:12px;color:var(--muted);line-height:1.4}
+.offer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:2px 10px;padding:7px 9px;border-radius:9px;background:var(--bg);
+  color:var(--ink);text-decoration:none}
+.offer:hover{background:var(--raise)}
+.offer:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
+.offer .name{grid-column:1/-1;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.offer .meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;min-width:0;font-size:12px;color:var(--muted)}
+.offer .who{font-weight:650;color:var(--ink);font-size:12.5px}
+.offer.sim .who{font-weight:500;color:var(--muted);font-size:12px}
+.offer b{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.diff.less{color:#6fdc9b}.diff.more{color:#ff9f88}
+.wait{display:flex;align-items:center;gap:8px;margin:0;font-size:12px;color:var(--muted)}
+.wait i{width:6px;height:6px;border-radius:50%;background:var(--amber);opacity:.6}
+.wait.live i{animation:pulse 1s ease-in-out infinite alternate}
+@keyframes pulse{from{opacity:.25}to{opacity:1}}
 @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.pill,.card{animation:none}input[role=switch],input[role=switch]::after{transition:none}}`;
+@media (prefers-reduced-motion:reduce){.pill,.card,.wait.live i{animation:none}input[role=switch],input[role=switch]::after{transition:none}}`;
   const NS = "http://www.w3.org/2000/svg";
   const ICONS = {logo:"M5 7l5.5 5.5 3-3L19 15M19 10.5V15h-4.5M5 19h14", x:"M7 7l10 10M17 7 7 17", down:"M6 9l6 6 6-6"};
   function svg(tag, attrs = {}) { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; }
@@ -322,6 +388,8 @@ input[role=switch]:checked::after{transform:translateX(16px);background:var(--am
     }
     s.append(svg("path", {d:d + `V${B}H${L}Z`, fill:"currentColor", "fill-opacity":".12", stroke:"none"}));
     s.append(svg("path", {d, fill:"none", stroke:"currentColor", "stroke-width":2, "stroke-linejoin":"round"}));
+    // Prices from Internet Archive copies of the page: hollow dots.
+    for (const pt of history) if (pt[3] === 1) s.append(svg("circle", {cx:x(pt[0]), cy:y(pt[1]), r:2.6, fill:"#1e2227", stroke:"currentColor", "stroke-width":1.5}));
     const last = history[history.length - 1];
     s.append(svg("circle", {cx:x(last[0]), cy:y(last[1]), r:3.5, fill:"currentColor", stroke:"#1e2227", "stroke-width":2}));
     const dates = [[L, "start", t0]];
@@ -367,11 +435,13 @@ input[role=switch]:checked::after{transform:translateX(16px);background:var(--am
     field.append(cur, input);
     target.append(el("span", null, "Only below"), field);
     const hint = el("p", "hint");
-    card.append(head, title, now, reason, flag, chartBox, source, stats, follow, target, hint);
+    const arch = el("p", "arch"), archText = el("span"), cmp = el("div", "cmp");
+    arch.append(dot(), archText);
+    card.append(head, title, now, reason, flag, chartBox, source, arch, stats, cmp, follow, target, hint);
     wrap.append(pill, card);
     root.append(wrap);
     globalThis.HubI18n?.watch(root);
-    ui = {wrap, pill, open, pillPrice, pillVerdict, card, store, title, big, chip, reason, flag, flagTag, flagText, chartBox, source, cells, toggle, target, field, cur, input, hint};
+    ui = {wrap, pill, open, pillPrice, pillVerdict, card, store, title, big, chip, reason, flag, flagTag, flagText, chartBox, source, arch, archText, cmp, cells, toggle, target, field, cur, input, hint};
 
     open.addEventListener("click", () => { expanded = true; render(); close.focus(); });
     close.addEventListener("click", () => { expanded = false; render(); open.focus(); });
@@ -399,6 +469,43 @@ input[role=switch]:checked::after{transform:translateX(16px);background:var(--am
     } catch (e) { hint(e.message, true); }
   }
   function hint(text, bad = false) { ui.hint.textContent = text; ui.hint.className = bad ? "hint bad" : "hint"; ui.hint.hidden = !text; }
+  function dot() { const d = svg("svg", {viewBox:"0 0 10 10", width:10, height:10, "aria-hidden":"true"}); d.append(svg("circle", {cx:5, cy:5, r:3.4, fill:"none", stroke:"currentColor", "stroke-width":1.6})); return d; }
+
+  // ---------- Other stores ----------
+  // "R$ 12,00 cheaper" / "R$ 5,00 more expensive": English templates the dictionary translates.
+  function diff(price, current, c) {
+    const d = Math.round((price - current) * 100) / 100;
+    if (!d) return el("span", "diff", "Same price");
+    return d < 0 ? el("span", "diff less", money(-d, c) + " cheaper") : el("span", "diff more", money(d, c) + " more expensive");
+  }
+  function offer(o, current, c, similar) {
+    const a = el("a", similar ? "offer sim" : "offer"), meta = el("span", "meta");
+    a.href = o.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    if (similar) { const n = verbatim("span", "name", o.title); n.title = o.title; a.append(n); }
+    meta.append(verbatim("span", "who", o.storeName), diff(o.price, current, c));
+    a.append(meta, verbatim("b", null, money(o.price, c)));
+    return a;
+  }
+  function renderCompare(current, c) {
+    const box = ui.cmp, r = state.cmp;
+    box.hidden = !state.compareOn || !state.showCard;
+    if (box.hidden) return;
+    const parts = [el("h3", null, "Other stores")];
+    if (!r) {
+      const w = el("p", state.cmpBusy ? "wait live" : "wait"); w.append(el("i"), document.createTextNode("Looking in other stores…")); parts.push(w);
+    } else {
+      const answered = Object.values(r.status || {}).some(s => s === "ok" || s === "none");
+      if (r.same.length) parts.push(...r.same.slice(0, 4).map(o => offer(o, current, c, false)));
+      else parts.push(el("p", "note", r.failed || (!answered && Object.keys(r.status || {}).length) ? "The other stores did not answer. PriceTrail tries again the next time you open this page."
+        : "Not found in other stores"));
+      if (r.similar.length) {
+        parts.push(el("h3", null, "Similar products"), el("p", "note", "Not the same item: check the details before you buy."));
+        parts.push(...r.similar.slice(0, 3).map(o => offer(o, current, c, true)));
+      }
+      if (r.same.length || r.similar.length) parts.push(el("p", "note", "Prices from each store's search, Pix price when shown."));
+    }
+    box.replaceChildren(...parts);
+  }
 
   function render() {
     if (dead) return;
@@ -422,7 +529,12 @@ input[role=switch]:checked::after{transform:translateX(16px);background:var(--am
     ui.flag.hidden = !d;
     if (d) { ui.flagTag.textContent = d.tag; ui.flagTag.hidden = !d.tag; ui.flagText.textContent = fillPrices(d, c); }
     ui.chartBox.replaceChildren(chart(p.history, c));
-    ui.source.textContent = st ? "Prices seen by PriceTrail on this computer since " + day(st.since) : "";
+    ui.source.textContent = st ? "Prices seen by PriceTrail on this computer since " + day(st.liveSince || st.since) : "";
+    const a = st?.archived;
+    ui.arch.hidden = !a && !state.archBusy;
+    ui.archText.textContent = state.archBusy && !a ? "Looking for older prices in the Internet Archive…" : !a ? ""
+      : a.count === 1 ? `1 older price from the Internet Archive (${day(a.from)})` : `${a.count} older prices from the Internet Archive (${day(a.from)} – ${day(a.to)})`;
+    renderCompare(current, c);
     for (const [k, at] of [["lowest", "lowestAt"], ["average", ""], ["highest", "highestAt"]]) {
       ui.cells[k].replaceChildren(money(st ? st[k] : current, c));
       if (at && st) ui.cells[k].append(el("small", null, day(st[at])));
@@ -440,7 +552,7 @@ input[role=switch]:checked::after{transform:translateX(16px);background:var(--am
   function onMessage(m, sender) {
     if (dead || sender.id !== chrome.runtime.id) return;
     if (m?.op === "hub.disable" && m.app === APP) teardown();
-    else if (m?.op === "pricetrail.cardPref" && state) { state.showCard = m.showCard === true; render(); }
+    else if (m?.op === "pricetrail.cardPref" && state) { state.showCard = m.showCard === true; render(); extras(); }
   }
   chrome.runtime.onMessage.addListener(onMessage);
   const offLanguage = globalThis.HubI18n?.onChange(() => { formats.clear(); render(); });

@@ -15,7 +15,7 @@ The apps:
 
 Five new apps. Each one has its own section below.
 
-- **PriceTrail**: price history on product pages, a fair-price verdict, a warning when a "was" price never existed, and an alert when a followed product gets cheaper.
+- **PriceTrail**: price history on product pages (with older prices from the Internet Archive), a fair-price verdict, a warning when a "was" price never existed, the same product's price in other stores, and an alert when a followed product gets cheaper.
 - **Briefing**: news on your topics from the main outlets, with a daily summary.
 - **ShopCheck**: checks a store before you buy: how old the site is, the company's CNPJ at Receita Federal, and addresses that imitate big brands.
 - **Renewals**: subscriptions and free trials in one list, the monthly total and a reminder before each charge.
@@ -173,7 +173,11 @@ Open a product page in a store and PriceTrail records its price. A small price p
 - **Normal price**: in between.
 - **Tracking**: fewer than 3 prices or less than 2 days of history, so no verdict yet.
 
-The history only contains prices PriceTrail saw on this computer, when you opened the page or when it checked a followed product. The card says since when.
+The history contains prices PriceTrail saw on this computer, when you opened the page or when it checked a followed product. The card says since when.
+
+**Older prices**: when a product has little history, PriceTrail reads the price on copies of the same page saved by the Internet Archive (web.archive.org): copies from the last 12 months, at most one per week and 24 in all, one request at a time, once per product. They show as hollow dots on the chart, and the card says how many came from the archive and from which dates. Many pages have no copies; then nothing changes.
+
+**Other stores**: when you open a product page, PriceTrail searches KaBuM!, Amazon, Pichau, Terabyte, Magazine Luiza, Americanas, Carrefour and Fast Shop, using only each store's own public search. The card lists **the same product** (same EAN, or same brand and part number) cheapest first, with the difference to the current price, and a few **similar products** within 20% of the price, labelled as similar. Prices are what each store's search shows, the Pix price when there is one. Each store is searched at most once per product every 6 hours, and a store that refuses or shows a captcha is skipped for 24 hours. Magazine Luiza only answers after you open its site once, so that one search carries your Magazine Luiza cookies. Mercado Livre and Casas Bahia are not searched: they answer automatic searches with a verification page or without prices. The settings turn either feature off or pick the stores.
 
 Turn on **Notify me when the price drops** to have PriceTrail check the product's page in the background and notify you when the price drops. **Only below** sets a target price. The popup lists followed and recent products, and its settings set how often followed products are checked.
 

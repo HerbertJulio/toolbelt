@@ -4,7 +4,7 @@ HubI18n.watch(document);
 const $ = s => document.querySelector(s);
 const VERDICTS = {good:"Good price", normal:"Normal price", high:"High price", tracking:"Tracking"};
 const BLOCKED = "The store blocked the automatic check. Open the product page to update the price.";
-let data = null, view = "list", detailKey = "", noteTimer = 0;
+let data = null, view = "list", detailKey = "", noteTimer = 0, pollTimer = 0;
 
 // ---------- Helpers ----------
 const NS = "http://www.w3.org/2000/svg";
@@ -120,6 +120,8 @@ function chart(h, currency) {
   if (t1 === t0) d = `M${L} ${y(h[0][1])}H${R}`;
   s.append(svg("path", {d:d + `V${B}H${L}Z`, fill:"currentColor", "fill-opacity":".12", stroke:"none"}));
   s.append(svg("path", {d, fill:"none", stroke:"currentColor", "stroke-width":2, "stroke-linejoin":"round"}));
+  // Prices from Internet Archive copies of the page: hollow dots.
+  for (const pt of h) if (pt[3] === 1) s.append(svg("circle", {cx:x(pt[0]), cy:y(pt[1]), r:2.8, fill:"#1e2227", stroke:"currentColor", "stroke-width":1.6}));
   const last = h[h.length - 1];
   s.append(svg("circle", {cx:x(last[0]), cy:y(last[1]), r:3.5, fill:"currentColor", stroke:"#1e2227", "stroke-width":2}));
   const ticks = [[t0, L, "start"]];
@@ -178,8 +180,15 @@ function renderList() {
 
 function renderDetail(item) {
   const box = $("#detail-view");
+  clearTimeout(pollTimer);
   if (!item?.product) { show("list"); return; }
   const {product:p, stats:st} = item, c = p.currency, verdict = st?.verdict || "tracking";
+  // A search running in the service worker: ask again until it ends.
+  if (item.comparing || item.archiving) pollTimer = setTimeout(async () => {
+    if (view !== "detail" || detailKey !== p.key) return;
+    const fresh = await msg("get", {key:p.key}).catch(() => null);
+    if (fresh?.product && view === "detail" && detailKey === p.key) renderDetail(fresh);
+  }, 3000);
   const wrap = el("div", "detail");
   const back = btn("back-link", null, () => { show("list"); });
   back.append(icon("back", 15, 2.2), document.createTextNode("All products"));
@@ -195,7 +204,8 @@ function renderDetail(item) {
   if (d) { if (d.tag) flag.append(el("b", null, d.tag)); flag.append(el("span", null, fillPrices(d, c))); }
   const chartBox = el("div", "chart-box");
   chartBox.append(chart(p.history, c));
-  if (st) chartBox.append(el("p", "source", "Prices seen by PriceTrail on this computer since " + day(st.since)));
+  if (st) chartBox.append(el("p", "source", "Prices seen by PriceTrail on this computer since " + day(st.liveSince || st.since)));
+  chartBox.append(...archiveLines(item));
   // Stats
   const stats = el("dl", "stats");
   for (const [label, k, at] of [["Lowest", "lowest", "lowestAt"], ["Average", "average", ""], ["Highest", "highest", "highestAt"]]) {
@@ -256,8 +266,66 @@ function renderDetail(item) {
   const remove = btn("secondary warn", "Remove", () => { confirm.hidden = false; });
   actions.append(open, check, remove);
 
-  wrap.append(...[back, prod, now, reason, flag, chartBox, stats, card, blockedNote, status, error, actions, confirm].filter(Boolean));
+  wrap.append(...[back, prod, now, reason, flag, chartBox, stats, otherStores(item), card, blockedNote, status, error, actions, confirm].filter(Boolean));
   box.replaceChildren(wrap);
+}
+
+// Older prices: what the Internet Archive gave, or a button to ask it.
+function dot() { const d = svg("svg", {viewBox:"0 0 10 10", width:10, height:10, "aria-hidden":"true"}); d.append(svg("circle", {cx:5, cy:5, r:3.4, fill:"none", stroke:"currentColor", "stroke-width":1.6})); return d; }
+function archiveLines(item) {
+  const {product:p, stats:st} = item, a = st?.archived, line = text => { const l = el("p", "arch"); l.append(dot(), el("span", null, text)); return l; };
+  if (a) return [line(a.count === 1 ? `1 older price from the Internet Archive (${day(a.from)})` : `${a.count} older prices from the Internet Archive (${day(a.from)} – ${day(a.to)})`)];
+  if (item.archiving) return [line("Looking for older prices in the Internet Archive…")];
+  if (p.archive && !p.archive.error) return [el("p", "arch", "The Internet Archive has no older prices for this page.")];
+  if (!data?.prefs.archive) return [];
+  const b = btn("secondary small", "Load older prices from the Internet Archive", async b => {
+    b.disabled = true; b.textContent = "Looking for older prices…";
+    try {
+      const out = await msg("archive", {key:p.key});
+      if (!out?.stats?.archived) note(out?.product?.archive?.error ? "The Internet Archive did not answer. Try again later." : "The Internet Archive has no older prices for this page.");
+      await refresh(out);
+    } finally { b.disabled = false; b.textContent = "Load older prices from the Internet Archive"; }
+  });
+  return [b];
+}
+// Other stores: the comparison saved by the last product page visit, or a button to run one.
+function diff(price, current, c) {
+  const d = Math.round((price - current) * 100) / 100;
+  if (!d) return el("span", "diff", "Same price");
+  return d < 0 ? el("span", "diff less", money(-d, c) + " cheaper") : el("span", "diff more", money(d, c) + " more expensive");
+}
+function offer(o, current, c, similar) {
+  const a = el("a", similar ? "offer sim" : "offer"), meta = el("span", "meta");
+  a.href = o.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+  if (similar) a.append(verbatim("span", "name", o.title));
+  meta.append(verbatim("span", "who", o.storeName), diff(o.price, current, c));
+  a.append(meta, verbatim("b", null, money(o.price, c)));
+  return a;
+}
+function otherStores(item) {
+  const {product:p, stats:st} = item, r = item.comparison;
+  if (!data?.prefs.compare || p.currency !== "BRL" || !st) return null;
+  const box = el("div", "section"), current = st.current, c = p.currency;
+  box.append(el("h3", null, "Other stores"));
+  if (!r && item.comparing) { const w = el("p", "wait live"); w.append(el("i"), document.createTextNode("Looking in other stores…")); box.append(w); return box; }
+  if (!r) {
+    box.append(btn("secondary small", "Compare prices in other stores", async b => {
+      b.disabled = true; b.textContent = "Looking in other stores…";
+      try { const out = await msg("compare", {key:p.key}); renderDetail({...item, comparison:out}); }
+      finally { b.disabled = false; b.textContent = "Compare prices in other stores"; }
+    }));
+    return box;
+  }
+  const answered = Object.values(r.status || {}).some(s => s === "ok" || s === "none");
+  if (r.same.length) box.append(...r.same.map(o => offer(o, current, c, false)));
+  else box.append(el("p", "fine", !answered && Object.keys(r.status || {}).length ? "The other stores did not answer. PriceTrail tries again the next time you open this page."
+    : "Not found in other stores"));
+  if (r.similar.length) {
+    box.append(el("h3", null, "Similar products"), el("p", "fine", "Not the same item: check the details before you buy."));
+    box.append(...r.similar.map(o => offer(o, current, c, true)));
+  }
+  box.append(el("p", "fine", "Searched " + ago(r.at) + ". Prices from each store's search, Pix price when shown."));
+  return box;
 }
 
 async function openDetail(key) {
@@ -278,6 +346,17 @@ async function refresh(item) {
 function renderSettings() {
   $("#check-every").value = String(data.prefs.checkEvery);
   $("#show-card").checked = data.prefs.showCard;
+  $("#compare").checked = data.prefs.compare;
+  $("#archive").checked = data.prefs.archive;
+  const stores = $("#stores");
+  if (!stores.childElementCount) for (const s of PriceTrailCompare.STORES) {
+    const label = el("label"), box = el("input");
+    box.type = "checkbox"; box.value = s.id;
+    box.addEventListener("change", () => savePrefs({storesOff:[...stores.querySelectorAll("input:not(:checked)")].map(i => i.value)}).catch(failure));
+    label.append(box, verbatim("span", null, s.name));
+    stores.append(label);
+  }
+  for (const box of stores.querySelectorAll("input")) { box.checked = !data.prefs.storesOff.includes(box.value); box.disabled = !data.prefs.compare; }
   $("#clear").disabled = !data.total;
   $("#clear-info").textContent = data.total ? (data.total === 1 ? "Removes the 1 product PriceTrail recorded." : `Removes the ${data.total} products PriceTrail recorded.`)
     : "Removes every product and price PriceTrail recorded.";
@@ -290,6 +369,8 @@ $("#open-settings").addEventListener("click", () => show(view === "settings" ? "
 for (const b of document.querySelectorAll("[data-back]")) b.addEventListener("click", () => show("list"));
 $("#check-every").addEventListener("change", e => savePrefs({checkEvery:Number(e.target.value)}).catch(failure));
 $("#show-card").addEventListener("change", e => savePrefs({showCard:e.target.checked}).catch(failure));
+$("#compare").addEventListener("change", e => savePrefs({compare:e.target.checked}).then(renderSettings).catch(failure));
+$("#archive").addEventListener("change", e => savePrefs({archive:e.target.checked}).catch(failure));
 $("#clear").addEventListener("click", () => {
   $("#clear-question").textContent = data.total === 1 ? "Delete the price history of 1 product? This can't be undone."
     : `Delete the price history of all ${data.total} products? This can't be undone.`;
