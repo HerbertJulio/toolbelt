@@ -122,5 +122,22 @@ globalThis.HUB_APPS = Object.freeze([
     popup: "apps/popout/popup.html",
     background: "apps/popout/background.js",
     translations: "apps/popout/translations.js"
+  },
+  {
+    id: "cleanlink",
+    name: "CleanLink",
+    description: "Copy and share links without trackers: removes tracking codes, opens redirect links and shortens store links.",
+    version: "1.0.0",
+    icon: "apps/cleanlink/icon-128.png",
+    enabledByDefault: false,
+    popup: "apps/cleanlink/popup.html",
+    background: "apps/cleanlink/background.js",
+    translations: "apps/cleanlink/translations.js",
+    content: [{
+      js: ["core/i18n.js", ...["translations.js", "cleaner.js", "toast.js", "page.js"].map(f => "apps/cleanlink/" + f)],
+      matches: ["http://*/*", "https://*/*"],
+      excludeMatches: CALL_SITES,
+      runAt: "document_idle"
+    }]
   }
 ]);
