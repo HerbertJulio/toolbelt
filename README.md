@@ -12,6 +12,28 @@ Free, no ads, no accounts, no tracking. Your data stays on your computer.
 
 Windows (64-bit) with Chrome, Edge or Brave. No administrator password. It takes about two minutes.
 
+**With one command.** Open PowerShell (Start menu, type `PowerShell`), paste this line and press Enter:
+
+```powershell
+irm https://raw.githubusercontent.com/HerbertJulio/toolbelt/main/install.ps1 | iex
+```
+
+It downloads the latest `Toolbelt-Setup.zip`, checks it against the SHA-256 that GitHub publishes for it and runs the same installer as `INSTALL.cmd`. Then continue from step 4 below. From cmd or the Run box (Win+R), use:
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/HerbertJulio/toolbelt/main/install.ps1 | iex"
+```
+
+With Node.js installed, from any terminal (no clone needed):
+
+```bash
+npx github:HerbertJulio/toolbelt
+```
+
+Inside a clone of this repository: `npm run setup`. Both accept `--no-browser`, `--no-update` and `--destination <folder>` (with `npm run setup`, put `--` before them).
+
+Or step by step, with pictures:
+
 **1. Download Toolbelt.**
 
 <a href="https://github.com/HerbertJulio/toolbelt/releases/latest/download/Toolbelt-Setup.zip"><img src="docs/images/install/01-download.png" width="528" alt="Download Toolbelt: Toolbelt-Setup.zip, for Windows, free"></a>
