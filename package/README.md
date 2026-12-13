@@ -1,4 +1,4 @@
-# Toolbelt for Chrome · 6.2
+# Toolbelt for Chrome · 6.3
 
 Toolbelt is an extension that holds several apps. Click the Toolbelt icon in the Chrome toolbar to see the app grid, like Google's app launcher. You turn each app on or off in **Manage apps**, without installing another extension.
 
@@ -10,12 +10,19 @@ The apps:
 - **ShopCheck** looks for warning signs on store pages.
 - **Renewals** lists your subscriptions and free trials.
 - **SiteClock** shows the time you spend on each site.
+- **PopOut** floats the video of the page in a small window that stays on top of other programs.
+
+## What's new in 6.3
+
+- **PopOut** (new app): floats the video of the page in a window that stays on top of other programs, even games. Click PopOut in Toolbelt, press **Alt+Shift+F**, or right-click the video.
+- **PriceTrail**: shows the same product in other stores (KaBuM, Amazon, Pichau, Terabyte, Magazine Luiza, Americanas, Carrefour, Fast Shop) and similar products at a similar price, and fills in older prices from the Internet Archive on the first visit.
+- **For contributors**: a guide to add apps through pull requests (CONTRIBUTING.md) and an automatic security check on every pull request.
 
 ## What's new in 6.2
 
 Five new apps. Each one has its own section below.
 
-- **PriceTrail**: price history on product pages (with older prices from the Internet Archive), a fair-price verdict, a warning when a "was" price never existed, the same product's price in other stores, and an alert when a followed product gets cheaper.
+- **PriceTrail**: price history on product pages, a fair-price verdict, a warning when a "was" price never existed, and an alert when a followed product gets cheaper.
 - **Briefing**: news on your topics from the main outlets, with a daily summary.
 - **ShopCheck**: checks a store before you buy: how old the site is, the company's CNPJ at Receita Federal, and addresses that imitate big brands.
 - **Renewals**: subscriptions and free trials in one list, the monthly total and a reminder before each charge.
@@ -107,6 +114,7 @@ With **Download right away in the default format** selected in **Settings**, one
 | **Alt + Shift + S** | Opens Toolbelt (or the last app, with **Open the last app directly** on). |
 | **Alt + Shift + D** | ClipSaver: downloads the video in focus with the default format. |
 | **Alt + Shift + O** | ClipSaver: opens the download options for the video in focus. |
+| **Alt + Shift + F** | PopOut: floats the video on the page. Press it again to close the floating video. |
 
 To change the shortcuts, use **Settings → Keyboard shortcuts → Change shortcuts in Chrome** in the ClipSaver side panel, or open **chrome://extensions/shortcuts**.
 
@@ -225,6 +233,24 @@ It counts time only while a page is on screen, the window is in front and you ar
 - **Limits**: a daily limit per site. When you reach it, a pause screen covers the site. You can close the tab, take 5 more minutes (twice a day) or ignore the limit for today.
 - **Focus session**: 25, 50 or 90 minutes. During the session, the sites on your distracting list show the pause screen.
 - **Settings**: sites never tracked, how many days to keep, and delete all data.
+
+## PopOut: floating video
+
+PopOut puts the video of the page you are on in Chrome's picture-in-picture window: a small window that stays on top of every other program, so you can keep watching while you work, browse or play. Drag a corner to resize it. The window's **Back to tab** button returns the video to the page.
+
+Three ways to float the video, and the same three close it:
+
+- **The app**: open Toolbelt, click **PopOut**, then **Float video** (or **Close floating video** when one is floating).
+- **Alt + Shift + F**: float or close from the keyboard.
+- **Right-click**: on the page or on a video, choose **Float video with PopOut**.
+
+PopOut picks the video that is playing; when none is, the largest one on screen. It also finds players inside frames, such as Crunchyroll's or a YouTube or Vimeo player embedded in another site, and players that sites tuck away inside their own components. When you right-click a video, that video floats. If a site turns picture-in-picture off for its player, PopOut turns it back on for that video while it floats.
+
+- Chrome does not let extensions act on its own pages, such as chrome:// pages and the Chrome Web Store. PopOut tells you when that is the case.
+- A game in exclusive full screen draws over every window. Set the game to windowed or borderless mode to keep the video on top.
+- Chrome floats one video at a time: floating a video from another tab replaces the first one.
+- If **Alt + Shift + F** does nothing, another extension may have the same shortcut. Choose another one with **Change** in the PopOut app or in **chrome://extensions/shortcuts**.
+- PopOut stores nothing and sends nothing anywhere.
 
 ## For maintainers
 

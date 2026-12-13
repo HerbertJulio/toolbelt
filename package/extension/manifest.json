@@ -3,7 +3,7 @@
   "name": "Toolbelt",
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
-  "version": "6.2.0",
+  "version": "6.3.0",
   "minimum_chrome_version": "119",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuTcIN2wL9kjyQMGgR8xbCScvandkLJryAS79xBawCygogEo9HGsioWC3JGzx4+qha4u2E7TitTHTZdNfNGCpArfmYkN/KGGgEbXbVbn17eweJHZI7WSTx5PfcUrCwdztbcBMebXHA/+U8bVvTYszu2uxcDIcs1qf2E2ekrdlGX81uwZL+aDiH8Cd5zTzij3hd+/kmqs/ZZuUi5zcV/qM30PT5FGIUUTr36FSfqY2s849eJmqehdzlHR9pApTOoUardQCduR1OPpp7b9whcqqReWJ6+xJ+1jc0RWGut8FWh5Kfe36PoxwLEstyVb3gpyCLUeSWa+D7a1ACfJg8ZlQGwIDAQAB",
   "permissions": [
@@ -56,6 +56,12 @@
         "default": "Alt+Shift+O"
       },
       "description": "__MSG_commandOptions__"
+    },
+    "float-video": {
+      "suggested_key": {
+        "default": "Alt+Shift+F"
+      },
+      "description": "__MSG_commandFloat__"
     }
   },
   "background": {

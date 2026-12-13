@@ -10,5 +10,8 @@
   },
   "commandOptions": {
     "message": "ClipSaver: abrir as opções de download do vídeo em foco"
+  },
+  "commandFloat": {
+    "message": "PopOut: abrir o vídeo da página em janela flutuante (de novo para fechar)"
   }
 }

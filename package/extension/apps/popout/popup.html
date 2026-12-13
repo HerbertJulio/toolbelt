@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>PopOut</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header class="top">
+  <img src="icon-32.png" width="26" height="26" alt="">
+  <div class="brand"><strong>PopOut</strong><span>Floating video, always on top</span></div>
+</header>
+
+<main>
+  <button id="float" class="float" type="button" disabled>
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+      <path d="M20 10V6.5A2.5 2.5 0 0 0 17.5 4h-12A2.5 2.5 0 0 0 3 6.5v8A2.5 2.5 0 0 0 5.5 17H9"/>
+      <rect x="12" y="12.5" width="9.5" height="7.5" rx="1.6" fill="currentColor"/>
+    </svg>
+    <span id="float-label">Float video</span>
+  </button>
+  <p id="state" class="state" aria-live="polite">Looking for a video…</p>
+  <p id="note" role="status" aria-live="polite"></p>
+
+  <div id="shortcut" class="card shortcut" aria-live="polite"></div>
+
+  <section class="block" aria-labelledby="h-tips">
+    <div class="head"><h2 id="h-tips">Tips</h2></div>
+    <ul class="tips">
+      <li>Works on YouTube, Twitch, Vimeo, Crunchyroll, Instagram and most sites with a video.</li>
+      <li>Right-click a page or a video and choose <b>Float video</b>.</li>
+      <li>The floating window stays on top of other programs. In games, use windowed or borderless mode.</li>
+    </ul>
+  </section>
+</main>
+<script src="/core/i18n.js"></script>
+<script src="/apps/popout/translations.js"></script>
+<script src="/apps/popout/pip.js"></script>
+<script src="popup.js"></script>
+<script src="/core/back-button.js"></script>
+</body>
+</html>
