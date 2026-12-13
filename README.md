@@ -75,6 +75,10 @@ More about each app, updates and problems: [package/README.md](package/README.md
 | **Renewals** | Your subscriptions and free trials, the monthly total and a reminder before each charge. |
 | **SiteClock** | Time spent per site, daily limits and focus sessions (off until you turn it on). |
 | **PopOut** | Floats the video of any page in a small window that stays on top of other programs. |
+| **CleanLink** | Copies links without trackers: removes tracking codes, opens redirect links and shortens store links. |
+| **SiteNotes** | A sticky note for each site that comes back when you return to it. |
+| **FullShot** | Captures a whole page, not just the visible part, as a PNG image or a PDF. |
+| **Gist** | A quick summary of any page without AI, and a private memory of the pages you read so you can find them again. |
 
 Each app lives in its own folder: `package/extension/apps/<app>/`.
 
