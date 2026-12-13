@@ -2,13 +2,18 @@ name: Security check
 
 # Runs on every pull request (forks included), on pushes to main, and on demand.
 #
-# Pull requests use pull_request_target so that the workflow and the checker always come
-# from the base branch: a pull request cannot edit them to make itself pass. The code under
-# review is checked out separately and only read (parsed, scanned), never executed or
-# installed. The token is read-only and no secrets are used.
+# The checker (dev/security_check.py) and the gitleaks config always come from the base
+# branch, so a pull request cannot edit them to make itself pass. The code under review is
+# checked out separately and only read (parsed, scanned), never executed or installed.
+# The token is read-only and no secrets are used.
+#
+# GitHub blocks pull_request_target on public repositories by default, so pull requests use
+# the plain pull_request event. That means a pull request could edit this workflow file
+# itself: the scan flags any change under .github/ as an ERROR for outside contributors,
+# and the maintainer must reject pull requests that touch .github/ without a reason.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
@@ -42,13 +47,13 @@ jobs:
       - name: Check out the code under review (read only, never run)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'pull_request_target' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.sha }}
           path: review
           fetch-depth: 0
           persist-credentials: false
 
       - name: Fetch the base commit for the diff
-        if: github.event_name == 'pull_request_target'
+        if: github.event_name == 'pull_request'
         run: git -C review fetch --no-tags origin "$BASE_SHA"
 
       - name: Check JavaScript syntax (node --check only parses)
@@ -61,7 +66,7 @@ jobs:
       - name: Policy and safety scan (trusted dev/security_check.py)
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "pull_request_target" ]; then
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
             python3 trusted/dev/security_check.py --root review --base "$BASE_SHA" --author-association "$AUTHOR_ASSOCIATION"
           else
             python3 trusted/dev/security_check.py --root review
@@ -80,7 +85,7 @@ jobs:
         run: ./gitleaks dir review --config trusted/.gitleaks.toml --no-banner --redact --exit-code 1
 
       - name: Scan the pull request's commits for secrets
-        if: github.event_name == 'pull_request_target'
+        if: github.event_name == 'pull_request'
         run: |
           ./gitleaks git review --config trusted/.gitleaks.toml --no-banner --redact --exit-code 1 \
             --log-opts="${BASE_SHA}..${HEAD_SHA}"
