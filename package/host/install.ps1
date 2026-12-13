@@ -1,4 +1,4 @@
-# Toolbelt installer for Windows. Installs for the current user only and never asks for administrator rights.
+﻿# Toolbelt installer for Windows. Installs for the current user only and never asks for administrator rights.
 # 1. Copies the extension and the local bridge to %LOCALAPPDATA%\Programs\Toolbelt
 #    (or into the folder an earlier version was loaded from, so Chrome keeps working without reloading it by hand).
 # 2. Uses the portable Python, yt-dlp, FFmpeg and Deno shipped in the package. Anything missing is downloaded
@@ -38,6 +38,75 @@ $DefaultRoot = Join-Path $ProgramsDir 'Toolbelt'
 $Temp = Join-Path ([IO.Path]::GetTempPath()) ('toolbelt-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 # Set by Resolve-Target.
 $Root = ''; $ExtensionDirName = 'extension'; $Tools = ''; $UpgradedInPlace = $false
+
+# ---------- Language ----------
+# Messages follow the Windows display language: Portuguese when it is Portuguese, English otherwise.
+# English text is the key, as in the extension's translations.js; T fills in {0}, {1}.
+function Test-Portuguese([Globalization.CultureInfo]$Culture = [Globalization.CultureInfo]::CurrentUICulture) { return $Culture.TwoLetterISOLanguageName -eq 'pt' }
+$Portuguese = Test-Portuguese
+$PtText = @{
+    'Toolbelt - installer' = 'Toolbelt - instalador'
+    'Package files are missing. Extract the whole .zip (right-click > Extract All) and run INSTALL.cmd from the extracted folder.' = 'Faltam arquivos do pacote. Extraia o .zip inteiro (botão direito > Extrair Tudo) e abra o INSTALL.cmd da pasta extraída.'
+    'Toolbelt needs 64-bit Windows.' = 'O Toolbelt precisa do Windows de 64 bits.'
+    'Version {0}. Installs for your Windows user only, no administrator password.' = 'Versão {0}. Instala só para o seu usuário do Windows, sem senha de administrador.'
+    'Copying Toolbelt' = 'Copiando o Toolbelt'
+    'Using the installed folder: {0}' = 'Usando a pasta já instalada: {0}'
+    'Copied to {0}' = 'Copiado para {0}'
+    'Preparing the tools' = 'Preparando as ferramentas'
+    'Connecting the extension to Windows' = 'Conectando a extensão ao Windows'
+    'Last step in the browser' = 'Último passo no navegador'
+    'Skipped.' = 'Pulado.'
+    'Installation complete.' = 'Instalação concluída.'
+    'From now on, new versions arrive on their own (every 3 hours by default; change it in Manage apps).' = 'Daqui em diante, as versões novas chegam sozinhas (a cada 3 horas, por padrão; dá para mudar em Gerenciar apps).'
+    'To uninstall: Settings > Apps > Toolbelt, or UNINSTALL.cmd in {0}.' = 'Para desinstalar: Configurações > Aplicativos > Toolbelt, ou UNINSTALL.cmd em {0}.'
+    'The installation could not finish.' = 'A instalação não terminou.'
+    'Run the installer again. If the error comes back, send the install.log file from the Toolbelt folder to whoever gave you the program.' = 'Abra o instalador de novo. Se o erro voltar, mande o arquivo install.log da pasta do Toolbelt para quem passou o programa para você.'
+    'Press Enter to close' = 'Aperte Enter para fechar'
+    'Downloading {0}...' = 'Baixando {0}...'
+    'Could not find the published checksum for {0}; relied on the secure connection (HTTPS).' = 'Não achei o checksum publicado de {0}; confiei na conexão segura (HTTPS).'
+    'The {0} file did not match the published one. Downloading again...' = 'O arquivo {0} não bateu com o publicado. Baixando de novo...'
+    'The {0} file does not match its published checksum, so it was not used. Try again later.' = 'O arquivo {0} não bate com o checksum publicado, então não foi usado. Tente de novo mais tarde.'
+    'portable Python {0} (11 MB)' = 'Python portátil {0} (11 MB)'
+    'yt-dlp (23 MB)' = 'yt-dlp (23 MB)'
+    'FFmpeg (about 90 MB)' = 'FFmpeg (cerca de 90 MB)'
+    'Deno, required by YouTube (about 45 MB)' = 'Deno, exigido pelo YouTube (cerca de 45 MB)'
+    'Could not copy the extension folder. {0}' = 'Não deu para copiar a pasta da extensão. {0}'
+    'Could not copy the guide pictures. {0}' = 'Não deu para copiar as imagens do guia. {0}'
+    'Python {0} ready.' = 'Python {0} pronto.'
+    'The old Python is in use. Close Chrome and run the installer again.' = 'O Python antigo está em uso. Feche o Chrome e abra o instalador de novo.'
+    'yt-dlp ready.' = 'yt-dlp pronto.'
+    'FFmpeg ready.' = 'FFmpeg pronto.'
+    'Using the FFmpeg already on this PC.' = 'Usando o FFmpeg que já está neste PC.'
+    'Extracting FFmpeg...' = 'Extraindo o FFmpeg...'
+    'The FFmpeg package has no ffmpeg.exe or ffprobe.exe.' = 'O pacote do FFmpeg não tem ffmpeg.exe ou ffprobe.exe.'
+    'Deno ready.' = 'Deno pronto.'
+    'Using the Deno already on this PC.' = 'Usando o Deno que já está neste PC.'
+    'The Deno package has no deno.exe.' = 'O pacote do Deno não tem deno.exe.'
+    'The bridge was not registered. See the message above.' = 'A ponte não foi registrada. Veja a mensagem acima.'
+    # Lines printed by bridge.py --install ("Label: value").
+    'Bridge registered for' = 'Ponte registrada para'
+    'Videos go to' = 'Os vídeos vão para'
+    'not found' = 'não encontrado'
+    'not found (YouTube may offer fewer qualities)' = 'não encontrado (o YouTube pode oferecer menos qualidades)'
+    'Chrome was not found on this PC. Install Chrome and run the installer again.' = 'O Chrome não foi encontrado neste PC. Instale o Chrome e abra o instalador de novo.'
+    'Toolbelt is already in {0}. It reloads itself within a minute, when you switch tabs.' = 'O Toolbelt já está no {0}. Ele se recarrega em até um minuto, quando você trocar de guia.'
+    'Waiting for the new version... (Enter skips)' = 'Esperando a versão nova... (Enter pula)'
+    'Toolbelt {0} is active in {1}.' = 'Toolbelt {0} ativo no {1}.'
+    "If the version does not change, open {0}://extensions and click the extension's reload button." = 'Se a versão não mudar, abra {0}://extensions e clique no botão de recarregar da extensão.'
+    'A copy of the extension is loaded from another folder ({0}). Load the new folder with the guide: it replaces the old one.' = 'Uma cópia da extensão está carregada de outra pasta ({0}). Carregue a pasta nova com o guia: ela substitui a antiga.'
+    'Opened a guide in {0} and the Toolbelt folder in File Explorer.' = 'Abri um guia no {0} e a pasta do Toolbelt no Explorador de Arquivos.'
+    '{0} does not let any program load the extension by itself. The guide shows where to click, with pictures.' = 'O {0} não deixa nenhum programa carregar a extensão sozinho. O guia mostra onde clicar, com imagens.'
+    'The address {0} is already copied, ready to paste into a new tab.' = 'O endereço {0} já está copiado, pronto para colar numa nova guia.'
+    'Waiting for the extension to show up... (Enter skips this wait)' = 'Esperando a extensão aparecer... (Enter pula esta espera)'
+    'Toolbelt {0} is active in {1} (profile {2}).' = 'Toolbelt {0} ativo no {1} (perfil {2}).'
+    'To finish later, follow the guide: {0}' = 'Para terminar depois, siga o guia: {0}'
+}
+function T([string]$Text) {
+    $value = $Text
+    if ($Portuguese -and $PtText.ContainsKey($Text)) { $value = $PtText[$Text] }
+    if ($args.Count) { return $value -f $args }
+    return $value
+}
 
 # ---------- Messages ----------
 function Step([string]$Number, [string]$Text) { Write-Host ''; Write-Host "  $Number. $Text" -ForegroundColor Green }
@@ -93,16 +162,16 @@ function Get-PublishedSum([string]$Url, [string]$Name) {
 
 function Get-Verified([string]$Name, [string]$Url, [string]$File, [string]$FixedSum, [string]$SumsUrl, [string]$NameInSums) {
     for ($attempt = 1; $attempt -le 2; $attempt++) {
-        Say "Downloading $Name..."
+        Say (T 'Downloading {0}...' $Name)
         Get-Download $Url $File
         $expected = $FixedSum
         if (-not $expected -and $SumsUrl) { $expected = Get-PublishedSum $SumsUrl $NameInSums }
-        if (-not $expected) { Warn "Could not find the published checksum for $Name; relied on the secure connection (HTTPS)."; return }
+        if (-not $expected) { Warn (T 'Could not find the published checksum for {0}; relied on the secure connection (HTTPS).' $Name); return }
         if ((Get-Sha256 $File) -eq $expected) { return }
         Remove-Item -LiteralPath $File -Force -ErrorAction SilentlyContinue
-        if ($attempt -eq 1) { Warn "The $Name file did not match the published one. Downloading again..." }
+        if ($attempt -eq 1) { Warn (T 'The {0} file did not match the published one. Downloading again...' $Name) }
     }
-    throw "The $Name file does not match its published checksum, so it was not used. Try again later."
+    throw (T 'The {0} file does not match its published checksum, so it was not used. Try again later.' $Name)
 }
 
 # Extracts only the chosen entries; none can escape the target folder.
@@ -225,12 +294,12 @@ function Copy-Program {
     $extTarget = Join-Path $Root $ExtensionDirName
     # The manifest goes last: an open extension only sees the new version once the other files are in place.
     $r = Invoke-Program 'robocopy.exe' @($extSource, $extTarget, '/MIR', '/XF', 'manifest.json', '/R:2', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
-    if ($r.Code -ge 8) { throw "Could not copy the extension folder. $($r.Text)" }
+    if ($r.Code -ge 8) { throw (T 'Could not copy the extension folder. {0}' $r.Text) }
     Copy-Item -LiteralPath (Join-Path $extSource 'manifest.json') -Destination (Join-Path $extTarget 'manifest.json') -Force
     $guideSource = Join-Path $Origin 'host\guide'
     if (Test-Path -LiteralPath $guideSource) {
         $r = Invoke-Program 'robocopy.exe' @($guideSource, (Join-Path $Root 'host\guide'), '/MIR', '/R:2', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
-        if ($r.Code -ge 8) { throw "Could not copy the guide pictures. $($r.Text)" }
+        if ($r.Code -ge 8) { throw (T 'Could not copy the guide pictures. {0}' $r.Text) }
     }
     foreach ($file in 'host\bridge.py', 'host\updater.py', 'host\install.ps1', 'host\uninstall.ps1', 'host\guide.html', 'host\toolbelt.ico', 'INSTALL.cmd', 'UNINSTALL.cmd', 'README.md') {
         $from = Join-Path $Origin $file
@@ -267,7 +336,7 @@ function Initialize-Python {
     $exe = Join-Path $folder 'python.exe'
     $marker = Join-Path $folder 'python-version.txt'
     if ((Test-Path -LiteralPath $exe) -and (Test-Path -LiteralPath $marker) -and ((Get-Content -LiteralPath $marker -Raw).Trim() -eq $PythonVersion)) {
-        Done "Python $PythonVersion ready."
+        Done (T 'Python {0} ready.' $PythonVersion)
         return $exe
     }
     # Older install with another Python: replace it with the one in the package.
@@ -275,19 +344,19 @@ function Initialize-Python {
     $packageMarker = Join-Path $fromPackage 'python-version.txt'
     if ((Test-Path -LiteralPath $packageMarker) -and ((Get-Content -LiteralPath $packageMarker -Raw).Trim() -eq $PythonVersion) -and ((Get-NormalPath $fromPackage) -ne (Get-NormalPath $folder))) {
         $r = Invoke-Program 'robocopy.exe' @($fromPackage, $folder, '/MIR', '/R:2', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
-        if ($r.Code -ge 8) { throw 'The old Python is in use. Close Chrome and run the installer again.' }
-        Done "Python $PythonVersion ready."
+        if ($r.Code -ge 8) { throw (T 'The old Python is in use. Close Chrome and run the installer again.') }
+        Done (T 'Python {0} ready.' $PythonVersion)
         return $exe
     }
     $zip = Join-Path $Temp 'python.zip'
-    Get-Verified "portable Python $PythonVersion (11 MB)" $Sources.Python $zip $PythonSha256 '' ''
+    Get-Verified (T 'portable Python {0} (11 MB)' $PythonVersion) $Sources.Python $zip $PythonSha256 '' ''
     if (Test-Path -LiteralPath $folder) {
         try { Remove-Item -LiteralPath $folder -Recurse -Force }
-        catch { throw 'The old Python is in use. Close Chrome and run the installer again.' }
+        catch { throw (T 'The old Python is in use. Close Chrome and run the installer again.') }
     }
     Expand-Selected $zip $folder { param($n) $n }
     Set-Content -LiteralPath $marker -Value $PythonVersion -Encoding ASCII
-    Done "Python $PythonVersion ready."
+    Done (T 'Python {0} ready.' $PythonVersion)
     return $exe
 }
 
@@ -295,12 +364,12 @@ function Initialize-YtDlp {
     $exe = Join-Path $Tools 'yt-dlp.exe'
     if (-not (Test-Path -LiteralPath $exe)) {
         $downloaded = Join-Path $Temp 'yt-dlp.exe'
-        Get-Verified 'yt-dlp (23 MB)' $Sources.YtDlp $downloaded '' $Sources.YtDlpSums 'yt-dlp.exe'
+        Get-Verified (T 'yt-dlp (23 MB)') $Sources.YtDlp $downloaded '' $Sources.YtDlpSums 'yt-dlp.exe'
         Move-Item -LiteralPath $downloaded -Destination $exe -Force
-        Done 'yt-dlp ready.'
+        Done (T 'yt-dlp ready.')
         return
     }
-    Done 'yt-dlp ready.'
+    Done (T 'yt-dlp ready.')
     if ($NoUpdate) { return }
     # Sites change every week; the new version arrives in the background without holding up the install.
     # Offline, the bridge tries again on the first download.
@@ -310,34 +379,40 @@ function Initialize-YtDlp {
 function Initialize-FFmpeg {
     $ffmpeg = Join-Path $Tools 'ffmpeg.exe'
     $ffprobe = Join-Path $Tools 'ffprobe.exe'
-    if ((Test-Path -LiteralPath $ffmpeg) -and (Test-Path -LiteralPath $ffprobe)) { Done 'FFmpeg ready.'; return }
+    if ((Test-Path -LiteralPath $ffmpeg) -and (Test-Path -LiteralPath $ffprobe)) { Done (T 'FFmpeg ready.'); return }
     if ((Get-Command ffmpeg.exe -ErrorAction SilentlyContinue) -and (Get-Command ffprobe.exe -ErrorAction SilentlyContinue)) {
-        Done 'Using the FFmpeg already on this PC.'
+        Done (T 'Using the FFmpeg already on this PC.')
         return
     }
     $zip = Join-Path $Temp 'ffmpeg.zip'
-    Get-Verified 'FFmpeg (about 90 MB)' $Sources.FFmpeg $zip '' $Sources.FFmpegSums 'ffmpeg-master-latest-win64-gpl-shared.zip'
-    Say 'Extracting FFmpeg...'
+    Get-Verified (T 'FFmpeg (about 90 MB)') $Sources.FFmpeg $zip '' $Sources.FFmpegSums 'ffmpeg-master-latest-win64-gpl-shared.zip'
+    Say (T 'Extracting FFmpeg...')
     Expand-Selected $zip $Tools { param($n) if ($n -match '^[^/]+/bin/([^/]+\.(?:exe|dll))$' -and $Matches[1] -notlike 'ffplay*') { $Matches[1] } }
-    if (-not (Test-Path -LiteralPath $ffmpeg) -or -not (Test-Path -LiteralPath $ffprobe)) { throw 'The FFmpeg package has no ffmpeg.exe or ffprobe.exe.' }
-    Done 'FFmpeg ready.'
+    if (-not (Test-Path -LiteralPath $ffmpeg) -or -not (Test-Path -LiteralPath $ffprobe)) { throw (T 'The FFmpeg package has no ffmpeg.exe or ffprobe.exe.') }
+    Done (T 'FFmpeg ready.')
 }
 
 function Initialize-Deno {
     $deno = Join-Path $Tools 'deno.exe'
-    if (Test-Path -LiteralPath $deno) { Done 'Deno ready.'; return }
-    if (Get-Command deno.exe -ErrorAction SilentlyContinue) { Done 'Using the Deno already on this PC.'; return }
+    if (Test-Path -LiteralPath $deno) { Done (T 'Deno ready.'); return }
+    if (Get-Command deno.exe -ErrorAction SilentlyContinue) { Done (T 'Using the Deno already on this PC.'); return }
     $zip = Join-Path $Temp 'deno.zip'
-    Get-Verified 'Deno, required by YouTube (about 45 MB)' $Sources.Deno $zip '' $Sources.DenoSums ''
+    Get-Verified (T 'Deno, required by YouTube (about 45 MB)') $Sources.Deno $zip '' $Sources.DenoSums ''
     Expand-Selected $zip $Tools { param($n) if ($n -eq 'deno.exe') { 'deno.exe' } }
-    if (-not (Test-Path -LiteralPath $deno)) { throw 'The Deno package has no deno.exe.' }
-    Done 'Deno ready.'
+    if (-not (Test-Path -LiteralPath $deno)) { throw (T 'The Deno package has no deno.exe.') }
+    Done (T 'Deno ready.')
 }
 
 function Register-Bridge([string]$Python) {
     $r = Invoke-Program $Python @('-I', '-X', 'utf8', (Join-Path $Root 'host\bridge.py'), '--install')
-    foreach ($line in $r.Text -split "`n") { if ($line.Trim()) { Say $line.Trim() } }
-    if ($r.Code -ne 0) { throw 'The bridge was not registered. See the message above.' }
+    foreach ($line in $r.Text -split "`n") {
+        $line = $line.Trim()
+        if (-not $line) { continue }
+        # "Label: value" lines from bridge.py: the label and a fixed value such as "not found" are translated.
+        if ($line -match '^([^:]{2,40}): (.+)$') { $line = (T $Matches[1]) + ': ' + (T $Matches[2]) }
+        Say $line
+    }
+    if ($r.Code -ne 0) { throw (T 'The bridge was not registered. See the message above.') }
 }
 
 # Files left by earlier versions. Runs only for a folder under %LOCALAPPDATA%\Programs that this installer owns,
@@ -417,7 +492,7 @@ function Wait-Extension($Browser, $Before, [string]$Target, [int]$Seconds) {
 function Complete-BrowserStep {
     $browsers = Find-Browsers
     if (-not $browsers.Count) {
-        Warn 'Chrome was not found on this PC. Install Chrome and run the installer again.'
+        Warn (T 'Chrome was not found on this PC. Install Chrome and run the installer again.')
         return
     }
     $extensionFolder = Join-Path $Root $ExtensionDirName
@@ -426,11 +501,11 @@ function Complete-BrowserStep {
     foreach ($browser in $browsers) {
         $before = Get-ExtensionState $browser.Data
         if (@($before | Where-Object { (Get-NormalPath $_.Folder) -eq $target }).Count) {
-            Say "Toolbelt is already in $($browser.Name). It reloads itself within a minute, when you switch tabs."
-            Say 'Waiting for the new version... (Enter skips)'
+            Say (T 'Toolbelt is already in {0}. It reloads itself within a minute, when you switch tabs.' $browser.Name)
+            Say (T 'Waiting for the new version... (Enter skips)')
             $done = Wait-Extension $browser $before $target 150
-            if ($done) { Done "Toolbelt $($done.Version) is active in $($browser.Name)." }
-            else { Warn "If the version does not change, open $($browser.Scheme)://extensions and click the extension's reload button." }
+            if ($done) { Done (T 'Toolbelt {0} is active in {1}.' $done.Version $browser.Name) }
+            else { Warn (T "If the version does not change, open {0}://extensions and click the extension's reload button." $browser.Scheme) }
             return
         }
     }
@@ -438,61 +513,61 @@ function Complete-BrowserStep {
     $page = $browser.Scheme + '://extensions'
     $before = Get-ExtensionState $browser.Data
     $other = @($before | Where-Object { $_.Folder })
-    if ($other.Count) { Warn "A copy of the extension is loaded from another folder ($($other[0].Folder)). Load the new folder with the guide: it replaces the old one." }
+    if ($other.Count) { Warn (T 'A copy of the extension is loaded from another folder ({0}). Load the new folder with the guide: it replaces the old one.' $other[0].Folder) }
     try { Set-Clipboard -Value $page } catch {}
     $guide = ([Uri](Join-Path $Root 'host\guide.html')).AbsoluteUri + '?dir=' + [Uri]::EscapeDataString($ExtensionDirName)
     Start-Process -FilePath $browser.Path -ArgumentList @('--new-window', $guide)
     Start-Process -FilePath 'explorer.exe' -ArgumentList ('/select,"' + $extensionFolder + '"')
-    Say "Opened a guide in $($browser.Name) and the Toolbelt folder in File Explorer."
-    Say "$($browser.Name) does not let any program load the extension by itself. The guide shows where to click, with pictures."
-    Say "The address $page is already copied, ready to paste into a new tab."
-    Say 'Waiting for the extension to show up... (Enter skips this wait)'
+    Say (T 'Opened a guide in {0} and the Toolbelt folder in File Explorer.' $browser.Name)
+    Say (T '{0} does not let any program load the extension by itself. The guide shows where to click, with pictures.' $browser.Name)
+    Say (T 'The address {0} is already copied, ready to paste into a new tab.' $page)
+    Say (T 'Waiting for the extension to show up... (Enter skips this wait)')
     $done = Wait-Extension $browser $before $target 1200
-    if ($done) { Done "Toolbelt $($done.Version) is active in $($browser.Name) (profile $($done.Profile))." }
-    else { Warn "To finish later, follow the guide: $guide" }
+    if ($done) { Done (T 'Toolbelt {0} is active in {1} (profile {2}).' $done.Version $browser.Name $done.Profile) }
+    else { Warn (T 'To finish later, follow the guide: {0}' $guide) }
 }
 
 # ---------- Main ----------
 function Invoke-Main {
-    try { $Host.UI.RawUI.WindowTitle = 'Toolbelt - installer' } catch {}
+    try { $Host.UI.RawUI.WindowTitle = T 'Toolbelt - installer' } catch {}
     Write-Host ''
-    Write-Host '  Toolbelt - installer' -ForegroundColor Green
+    Write-Host ('  ' + (T 'Toolbelt - installer')) -ForegroundColor Green
     $manifest = Join-Path $Origin 'extension\manifest.json'
     if (-not (Test-Path -LiteralPath $manifest) -or -not (Test-Path -LiteralPath (Join-Path $Origin 'host\bridge.py'))) {
-        throw 'Package files are missing. Extract the whole .zip (right-click > Extract All) and run INSTALL.cmd from the extracted folder.'
+        throw (T 'Package files are missing. Extract the whole .zip (right-click > Extract All) and run INSTALL.cmd from the extracted folder.')
     }
-    if (-not [Environment]::Is64BitOperatingSystem) { throw 'Toolbelt needs 64-bit Windows.' }
+    if (-not [Environment]::Is64BitOperatingSystem) { throw (T 'Toolbelt needs 64-bit Windows.') }
     $version = (Get-Content -LiteralPath $manifest -Raw -Encoding UTF8 | ConvertFrom-Json).version
     Resolve-Target
     $samePlace = (Get-NormalPath $Origin) -eq (Get-NormalPath $Root)
-    Write-Host "  Version $version. Installs for your Windows user only, no administrator password."
+    Write-Host ('  ' + (T 'Version {0}. Installs for your Windows user only, no administrator password.' $version))
     New-Item -ItemType Directory -Force -Path $Temp | Out-Null
     try {
-        Step 1 'Copying Toolbelt'
-        if ($samePlace) { Done "Using the installed folder: $Root" }
-        else { Copy-Program; Done "Copied to $Root" }
+        Step 1 (T 'Copying Toolbelt')
+        if ($samePlace) { Done (T 'Using the installed folder: {0}' $Root) }
+        else { Copy-Program; Done (T 'Copied to {0}' $Root) }
         Write-InstallConfig $version
         try { Start-Transcript -LiteralPath (Join-Path $Root 'install.log') -Force | Out-Null } catch {}
         # Files from the internet carry a mark of origin; without it Windows asks nothing when the tools start.
         Get-ChildItem -LiteralPath $Root -Recurse -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
 
-        Step 2 'Download tools'
+        Step 2 (T 'Preparing the tools')
         $python = Initialize-Python
         Initialize-YtDlp
         Initialize-FFmpeg
         Initialize-Deno
 
-        Step 3 'Connecting the extension to Windows'
+        Step 3 (T 'Connecting the extension to Windows')
         Register-Bridge $python
         if (-not $samePlace) { Remove-LeftoverFiles }
         Register-Uninstall $version
 
-        Step 4 'Last step in the browser'
-        if ($NoBrowser) { Say 'Skipped.' } else { Complete-BrowserStep }
+        Step 4 (T 'Last step in the browser')
+        if ($NoBrowser) { Say (T 'Skipped.') } else { Complete-BrowserStep }
         Write-Host ''
-        Write-Host '  Installation complete.' -ForegroundColor Green
-        Write-Host '  From now on, new versions arrive on their own (every 3 hours by default; change it in Manage apps).'
-        Write-Host "  To uninstall: Settings > Apps > Toolbelt, or UNINSTALL.cmd in $Root."
+        Write-Host ('  ' + (T 'Installation complete.')) -ForegroundColor Green
+        Write-Host ('  ' + (T 'From now on, new versions arrive on their own (every 3 hours by default; change it in Manage apps).'))
+        Write-Host ('  ' + (T 'To uninstall: Settings > Apps > Toolbelt, or UNINSTALL.cmd in {0}.' $Root))
     } finally {
         Remove-Item -LiteralPath $Temp -Recurse -Force -ErrorAction SilentlyContinue
     }
@@ -503,13 +578,13 @@ if ($MyInvocation.InvocationName -ne '.') {
     try { Invoke-Main }
     catch {
         Write-Host ''
-        Write-Host '  The installation could not finish.' -ForegroundColor Red
+        Write-Host ('  ' + (T 'The installation could not finish.')) -ForegroundColor Red
         Write-Host "  $($_.Exception.Message)" -ForegroundColor Red
-        Write-Host '  Run the installer again. If the error comes back, send the install.log file from the Toolbelt folder to whoever gave you the program.'
+        Write-Host ('  ' + (T 'Run the installer again. If the error comes back, send the install.log file from the Toolbelt folder to whoever gave you the program.'))
         $code = 1
     }
     try { Stop-Transcript | Out-Null } catch {}
     Write-Host ''
-    Read-Host '  Press Enter to close' | Out-Null
+    Read-Host ('  ' + (T 'Press Enter to close')) | Out-Null
     exit $code
 }

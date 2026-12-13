@@ -186,7 +186,7 @@ python publish.py release --notes "What changed, in one or two sentences."
 
 The script checks the syntax of all JavaScript, builds `toolbelt-<version>.zip`, signs `catalog.json` and creates the `v<version>` Release in the `CATALOG` repository (in `host/updater.py`), marked as latest. Everyone with Toolbelt receives it at the next update check (every 3 hours by default, set in **Manage apps → Updates**), or right away with **Check for updates now**. The notes show up in **Manage apps → Updates**.
 
-With `--full`, the Release also carries `Toolbelt-<version>-installer.zip`, the whole package with the tools, for people who do not have Toolbelt yet. Use it when the installer or the tools change. `--target <branch>` tags a branch other than the default one.
+Every Release also carries `Toolbelt-Setup.zip`, the whole package with the tools, for people who do not have Toolbelt yet. Its name never changes, so https://github.com/HerbertJulio/toolbelt/releases/latest/download/Toolbelt-Setup.zip always gives the newest one (the README links to it). The build stops if `package/tools` is missing: copy the tools there first. `--full` is no longer needed and still accepted. `--target <branch>` tags a branch other than the default one.
 
 ### What an update can and cannot change
 

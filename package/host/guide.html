@@ -10,54 +10,60 @@
   color-scheme:dark;
   --bg:#15181c;--card:#1e2227;--raise:#262b31;--line:#2c3239;--ink:#eef1f4;--muted:#9ba4af;
   --lime:#c8f542;--lime-ink:#12160b;--lime-soft:#c8f5421f;
+  /* Same "click here" mark as in the pictures. */
+  --mark:#e8590c;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
 main{max-width:760px;margin:0 auto;padding:40px 24px 64px}
 h1,h2,p{margin:0}
 button{font:inherit;cursor:pointer;border:0}
 :focus-visible{outline:2px solid var(--lime);outline-offset:2px}
-kbd{font:600 13px/1 "Cascadia Mono",Consolas,monospace;padding:3px 6px;border-radius:5px;background:var(--raise);border:1px solid var(--line);border-bottom-width:2px}
+kbd{font:600 14px/1 "Cascadia Mono",Consolas,monospace;padding:3px 7px;border-radius:5px;background:var(--raise);border:1px solid var(--line);border-bottom-width:2px;white-space:nowrap}
 b{font-weight:650}
 
 .top{display:flex;align-items:center;gap:14px}
-.top img{width:44px;height:44px;border-radius:10px}
-.top h1{font-size:26px;line-height:1.15;letter-spacing:-.4px}
-.top p{color:var(--muted);font-size:15px}
+.top img{width:48px;height:48px;border-radius:10px}
+.top h1{font-size:28px;line-height:1.15;letter-spacing:-.4px}
+.top p{color:var(--muted);font-size:16px;margin-top:2px}
 
 .status{display:flex;align-items:center;gap:12px;margin:26px 0 20px;padding:14px 16px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+/* The dot pulses while the page waits for the extension: the wait is live, the text says what it waits for. */
 .status .dot{width:12px;height:12px;border-radius:50%;background:var(--muted);flex:none;animation:pulse 1.6s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.status .dot{animation:none}}
 .status.ok{background:var(--lime-soft);border-color:#c8f54266}
 .status.ok .dot{background:var(--lime);animation:none}
 
-ol{list-style:none;margin:0;padding:0;display:grid;gap:14px}
-.step{display:grid;grid-template-columns:40px 1fr;gap:4px 16px;padding:20px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:16px}
+.step{display:grid;grid-template-columns:44px 1fr;gap:6px 16px;padding:22px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
 .step>:not(.num){grid-column:2;min-width:0}
-.num{grid-row:1;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:18px;background:var(--lime);color:var(--lime-ink)}
-.step h2{font-size:19px;letter-spacing:-.2px;align-self:center}
+.num{grid-row:1;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:20px;background:var(--lime);color:var(--lime-ink)}
+.step h2{font-size:21px;letter-spacing:-.2px;align-self:center}
+.step h2 b{color:var(--lime)}
 .step p{color:#c9d0d8}
-.step .note{color:var(--muted);font-size:14px;margin-top:4px}
+.step .note{color:var(--muted);font-size:15px;margin-top:6px}
 
 .copy{display:flex;align-items:stretch;gap:8px;margin-top:12px;flex-wrap:wrap}
-.copy code{flex:1 1 280px;min-width:0;padding:10px 12px;border-radius:9px;background:var(--bg);border:1px solid var(--line);font:14px/1.4 "Cascadia Mono",Consolas,monospace;word-break:break-all;color:var(--ink)}
-.copy button{padding:10px 18px;border-radius:9px;background:var(--lime);color:var(--lime-ink);font-weight:650;min-width:132px}
+.copy code{flex:1 1 280px;min-width:0;padding:11px 12px;border-radius:9px;background:var(--bg);border:1px solid var(--line);font:15px/1.4 "Cascadia Mono",Consolas,monospace;word-break:break-all;color:var(--ink)}
+.copy button{padding:11px 18px;border-radius:9px;background:var(--lime);color:var(--lime-ink);font-weight:650;min-width:150px}
 .copy button:hover{filter:brightness(1.08)}
 .copy button.done{background:var(--raise);color:var(--lime)}
 
-/* Pictures of Chrome's extensions page, with the right control highlighted. */
+/* Pictures of Chrome's extensions page, with the right control marked. */
 .shot{margin:12px 0 0;border-radius:10px;border:1px solid var(--line);background:#fff;overflow:hidden;line-height:0}
 .shot img{display:block;max-width:100%;height:auto}
 .shot.fit{justify-self:start;width:fit-content;max-width:100%}
 .caption{color:var(--muted);font-size:14px;margin-top:6px}
 
 /* Small replica of the Windows folder picker. */
-.picker{margin-top:12px;border-radius:10px;border:1px solid var(--line);background:#f3f3f3;color:#1b1b1b;font:14px/1.3 "Segoe UI",system-ui,sans-serif;padding:14px 16px;display:grid;grid-template-columns:auto 1fr;gap:10px 10px;align-items:center}
-.picker .field{background:#fff;border:1px solid #c8c8c8;border-bottom:2px solid #0067c0;border-radius:4px;padding:6px 8px;font-family:"Cascadia Mono",Consolas,monospace;font-size:12px;word-break:break-all;box-shadow:0 0 0 3px #f3f3f3,0 0 0 6px #12160b,0 0 0 9px var(--lime)}
+.picker{margin-top:12px;border-radius:10px;border:1px solid var(--line);background:#f3f3f3;color:#1b1b1b;font:14px/1.3 "Segoe UI",system-ui,sans-serif;padding:16px 18px;display:grid;grid-template-columns:auto 1fr;gap:14px 10px;align-items:center}
+.picker .field{background:#fff;border:1px solid #c8c8c8;border-bottom:2px solid #0067c0;border-radius:4px;padding:6px 8px;font-family:"Cascadia Mono",Consolas,monospace;font-size:12px;word-break:break-all}
 .picker .buttons{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px}
 .picker .buttons span{padding:6px 16px;border-radius:4px;border:1px solid #c8c8c8;background:#fdfdfd}
-.picker .buttons .ok{background:#0067c0;border-color:#0067c0;color:#fff;box-shadow:0 0 0 3px #f3f3f3,0 0 0 6px #12160b,0 0 0 9px var(--lime)}
+.picker .buttons .ok{background:#0067c0;border-color:#0067c0;color:#fff}
+.picker .mark{outline:2px solid var(--mark);outline-offset:3px}
 
 .done-card{margin-top:20px;padding:22px;border-radius:14px;background:var(--lime-soft);border:1px solid #c8f54266}
 .done-card h2{font-size:22px;margin-bottom:8px}
@@ -71,73 +77,151 @@ footer{margin-top:28px;color:var(--muted);font-size:14px}
   <header class="top">
     <img id="logo" src="../extension/icon-48.png" alt="">
     <div>
-      <h1 id="heading">One step left in <span data-name>Chrome</span></h1>
-      <p id="subheading">Windows is ready. <span data-name>Chrome</span> only accepts the extension if you load the folder yourself. It takes half a minute.</p>
+      <h1 id="heading" data-t>One step left in <span data-name>Chrome</span></h1>
+      <p id="subheading" data-t>Windows is ready. <span data-name>Chrome</span> only accepts the extension if you add it yourself. It takes 30 seconds.</p>
     </div>
   </header>
 
   <div class="status" id="status" role="status" aria-live="polite">
-    <span class="dot"></span><span id="status-text">Waiting for Toolbelt to show up in <span data-name>Chrome</span>…</span>
+    <span class="dot"></span><span id="status-text" data-t>Waiting for Toolbelt to appear in <span data-name>Chrome</span>. This page changes by itself when it does.</span>
   </div>
 
   <ol id="steps">
     <li class="step">
       <span class="num">1</span>
-      <h2>Open the extensions page</h2>
-      <p>Open a new tab with <kbd>Ctrl</kbd> + <kbd>T</kbd>, paste the address with <kbd>Ctrl</kbd> + <kbd>V</kbd> and press <kbd>Enter</kbd>. Come back to this tab when you need it.</p>
-      <div class="copy"><code id="address">chrome://extensions</code><button type="button" data-copy="address">Copy</button></div>
+      <h2 data-t>Open the extensions page</h2>
+      <p data-t>Open a new tab (<kbd>Ctrl</kbd> + <kbd>T</kbd>), paste this address (<kbd>Ctrl</kbd> + <kbd>V</kbd>) and press <kbd>Enter</kbd>.</p>
+      <div class="copy"><code id="address" translate="no">chrome://extensions</code><button type="button" data-copy="address" data-t>Copy</button></div>
     </li>
     <li class="step">
       <span class="num">2</span>
-      <h2>Turn on <span data-dev>Developer mode</span></h2>
-      <p data-dev-where>The switch is in the top-right corner of the extensions page. Click it until it turns blue.</p>
-      <figure class="shot fit"><img src="guide/step-devmode.png" alt="Developer mode switch in the top-right corner of the extensions page, highlighted in green."></figure>
+      <h2 data-t>Turn on <b>Developer mode</b></h2>
+      <p id="dev-where" data-t>The switch is in the top-right corner of the page.</p>
+      <figure class="shot fit"><img src="guide/step-devmode.png" data-shot="guide/step-devmode.png" width="460" height="68" alt="Developer mode switch in the top-right corner of the extensions page, marked in orange."></figure>
     </li>
     <li class="step">
       <span class="num">3</span>
-      <h2>Click <span data-load>Load unpacked</span></h2>
-      <p>The button shows up right below the title as soon as developer mode is on.</p>
-      <figure class="shot fit"><img src="guide/step-load.png" alt="Load unpacked button, on the left below the Extensions title, highlighted in green."></figure>
+      <h2 data-t>Click <b>Load unpacked</b></h2>
+      <p data-t>The button appears on the left, below the title.</p>
+      <figure class="shot fit"><img src="guide/step-load.png" data-shot="guide/step-load.png" width="580" height="122" alt="Load unpacked button, on the left below the Extensions title, marked in orange."></figure>
     </li>
     <li class="step">
       <span class="num">4</span>
-      <h2>Choose the Toolbelt folder</h2>
-      <p>Copy the path below. In the window that opened, click the <b>Folder</b> field, paste with <kbd>Ctrl</kbd> + <kbd>V</kbd> and click <b>Select Folder</b>.</p>
-      <div class="copy"><code id="folder">…</code><button type="button" data-copy="folder">Copy path</button></div>
-      <div class="picker" aria-hidden="true"><span>Folder:</span><span class="field" id="folder-mini">…</span><div class="buttons"><span class="ok">Select Folder</span><span>Cancel</span></div></div>
-      <p class="note">Another way: drag the <b id="folder-name">extension</b> folder from the File Explorer window the installer opened into the extensions page.</p>
+      <h2 data-t>Choose the Toolbelt folder</h2>
+      <p data-t>Copy this path. In the window that opens, click the <b>Folder</b> box, paste it (<kbd>Ctrl</kbd> + <kbd>V</kbd>) and click <b>Select Folder</b>.</p>
+      <div class="copy"><code id="folder" translate="no">…</code><button type="button" data-copy="folder" data-t>Copy path</button></div>
+      <div class="picker" aria-hidden="true"><span data-t>Folder:</span><span class="field mark" id="folder-mini" translate="no">…</span><div class="buttons"><span class="ok mark" data-t>Select Folder</span><span data-t>Cancel</span></div></div>
+      <p class="note" data-t>Or drag the <b id="folder-name" translate="no">extension</b> folder from the File Explorer window into the extensions page.</p>
     </li>
     <li class="step">
       <span class="num">5</span>
-      <h2>Check the Toolbelt card</h2>
-      <p>A card like this one appears on the extensions page, named <b>Toolbelt</b>. This page also switches to <b>All set</b> on its own.</p>
-      <figure class="shot fit"><img src="guide/step-done.png" alt="Toolbelt card on the extensions page, with its name, version and the switch on."></figure>
+      <h2 data-t>Check that the Toolbelt card appears</h2>
+      <p data-t>This page also changes to <b>All set</b> by itself.</p>
+      <figure class="shot fit"><img src="guide/step-done.png" data-shot="guide/step-done.png" width="428" height="256" alt="Toolbelt card on the extensions page, with its name, version and the switch on."></figure>
     </li>
   </ol>
 
   <section class="done-card" id="done" hidden>
-    <h2>Done, Toolbelt is installed.</h2>
+    <h2 data-t>Done. Toolbelt is installed.</h2>
     <ul>
-      <li>Pin the icon: click the puzzle piece <svg class="puzzle" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z"/></svg> in the <span data-name>Chrome</span> toolbar, then the pin next to Toolbelt.</li>
-      <li>Click the Toolbelt icon to see the apps. In <b>Manage apps</b> you turn each one on or off.</li>
-      <li>The first app is <b>ClipSaver</b>: open a video on YouTube, Instagram, TikTok, Facebook or LinkedIn and the green <b>Download</b> button shows up next to it.</li>
-      <li>Videos go to the <b>Downloads\Videos</b> folder. You can change it in <b>Settings</b>, in the ClipSaver side panel.</li>
+      <li data-t>Pin the icon: click the puzzle piece <svg class="puzzle" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z"/></svg> in the <span data-name>Chrome</span> toolbar, then the pin next to Toolbelt.</li>
+      <li data-t>Click the Toolbelt icon to see the apps. Turn each one on or off in <b>Manage apps</b>.</li>
+      <li data-t>The first app is <b>ClipSaver</b>: open a video on YouTube, Instagram, TikTok, Facebook or LinkedIn and a green <b>Download</b> button appears next to it.</li>
+      <li data-t>Videos go to the <b>Downloads\Videos</b> folder. Change it in <b>Settings</b>, in the ClipSaver side panel.</li>
     </ul>
   </section>
 
-  <footer>You can close this tab any time. New versions arrive on their own: Toolbelt checks for updates every 3 hours.</footer>
+  <footer data-t>You can close this tab at any time. New versions arrive on their own: Toolbelt checks for updates every 3 hours.</footer>
 </main>
 <script>
 "use strict";
 const ID = "bjpgfhbhlnjhnffkajdionbkcgilelaa";
+
+// ---------- Language ----------
+// Portuguese when the browser is in Portuguese, English otherwise. English text is the key, as in the
+// extension's translations.js. In an element marked data-t, *text* is bold, [text] is a key and {0}, {1}
+// stand for its other child elements, in order (the browser name, the puzzle icon...).
+const PT = {
+  "Toolbelt · last step": "Toolbelt · último passo",
+  "One step left in {0}": "Falta um passo no {0}",
+  "Windows is ready. {0} only accepts the extension if you add it yourself. It takes 30 seconds.": "O Windows já está pronto. O {0} só aceita a extensão se você mesmo adicionar. Leva 30 segundos.",
+  "Waiting for Toolbelt to appear in {0}. This page changes by itself when it does.": "Esperando o Toolbelt aparecer no {0}. Esta página muda sozinha quando ele aparecer.",
+  "Open the extensions page": "Abra a página de extensões",
+  "Open a new tab ([Ctrl] + [T]), paste this address ([Ctrl] + [V]) and press [Enter].": "Abra uma nova guia ([Ctrl] + [T]), cole este endereço ([Ctrl] + [V]) e aperte [Enter].",
+  "Copy": "Copiar",
+  "Copied": "Copiado",
+  "Turn on *Developer mode*": "Ative o *Modo do desenvolvedor*",
+  "The switch is in the top-right corner of the page.": "A chave fica no canto superior direito da página.",
+  "The switch is in the left column of the extensions page.": "No Edge, a chave fica na coluna da esquerda da página de extensões.",
+  "Click *Load unpacked*": "Clique em *Carregar sem compactação*",
+  "The button appears on the left, below the title.": "O botão aparece à esquerda, embaixo do título.",
+  "Choose the Toolbelt folder": "Escolha a pasta do Toolbelt",
+  "Copy this path. In the window that opens, click the *Folder* box, paste it ([Ctrl] + [V]) and click *Select Folder*.": "Copie este caminho. Na janela que abrir, clique na caixa *Pasta*, cole ([Ctrl] + [V]) e clique em *Selecionar pasta*.",
+  "Copy path": "Copiar caminho",
+  "Folder:": "Pasta:",
+  "Select Folder": "Selecionar pasta",
+  "Cancel": "Cancelar",
+  "Or drag the {0} folder from the File Explorer window into the extensions page.": "Ou arraste a pasta {0} da janela do Explorador de Arquivos para a página de extensões.",
+  "Check that the Toolbelt card appears": "Confira se o cartão do Toolbelt apareceu",
+  "This page also changes to *All set* by itself.": "Esta página também muda para *Tudo pronto* sozinha.",
+  "Done. Toolbelt is installed.": "Pronto. O Toolbelt está instalado.",
+  "Pin the icon: click the puzzle piece {0} in the {1} toolbar, then the pin next to Toolbelt.": "Fixe o ícone: clique na peça de quebra-cabeça {0} na barra do {1} e depois no alfinete ao lado do Toolbelt.",
+  "Click the Toolbelt icon to see the apps. Turn each one on or off in *Manage apps*.": "Clique no ícone do Toolbelt para ver os apps. Ligue ou desligue cada um em *Gerenciar apps*.",
+  "The first app is *ClipSaver*: open a video on YouTube, Instagram, TikTok, Facebook or LinkedIn and a green *Download* button appears next to it.": "O primeiro app é o *ClipSaver*: abra um vídeo no YouTube, Instagram, TikTok, Facebook ou LinkedIn e um botão verde *Baixar* aparece ao lado dele.",
+  "Videos go to the *Downloads\\Videos* folder. Change it in *Settings*, in the ClipSaver side panel.": "Os vídeos vão para a pasta *Downloads\\Videos*. Dá para mudar em *Ajustes*, no painel lateral do ClipSaver.",
+  "You can close this tab at any time. New versions arrive on their own: Toolbelt checks for updates every 3 hours.": "Pode fechar esta guia quando quiser. As versões novas chegam sozinhas: o Toolbelt procura atualizações a cada 3 horas.",
+  "Picture from Chrome. Edge looks similar, with slightly different names.": "Imagem do Chrome. O Edge é parecido, com nomes um pouco diferentes.",
+  "Toolbelt is active in {0}.": "O Toolbelt está ativo no {0}.",
+  "All set": "Tudo pronto",
+  "Developer mode switch in the top-right corner of the extensions page, marked in orange.": "Chave Modo do desenvolvedor no canto superior direito da página de extensões, marcada em laranja.",
+  "Load unpacked button, on the left below the Extensions title, marked in orange.": "Botão Carregar sem compactação, à esquerda embaixo do título Extensões, marcado em laranja.",
+  "Toolbelt card on the extensions page, with its name, version and the switch on.": "Cartão do Toolbelt na página de extensões, com nome, versão e a chave ligada."
+};
+const pt = /^pt\b/i.test(navigator.language || "");
+function T(text, ...values) {
+  if (pt && !PT[text]) console.warn("Missing Portuguese text:", text);
+  return (pt && PT[text] || text).replace(/\{(\d)\}/g, (_, i) => values[i] ?? "");
+}
+function translate(el) {
+  const kids = [];
+  const key = [...el.childNodes].map(n => {
+    if (n.nodeType === Node.TEXT_NODE) return n.data;
+    if (n.localName === "b" && !n.attributes.length) return "*" + n.textContent + "*";
+    if (n.localName === "kbd") return "[" + n.textContent + "]";
+    kids.push(n);
+    return "{" + (kids.length - 1) + "}";
+  }).join("").replace(/\s+/g, " ").trim();
+  if (!PT[key]) { console.warn("Missing Portuguese text:", key); return; }
+  el.replaceChildren(...PT[key].split(/(\*[^*]+\*|\[[^\]]+\]|\{\d\})/).filter(Boolean).map(part => {
+    if (/^\*.+\*$/.test(part)) return Object.assign(document.createElement("b"), {textContent: part.slice(1, -1)});
+    if (/^\[.+\]$/.test(part)) return Object.assign(document.createElement("kbd"), {textContent: part.slice(1, -1)});
+    const slot = /^\{(\d)\}$/.exec(part);
+    return slot ? kids[+slot[1]] : document.createTextNode(part);
+  }));
+}
+if (pt) {
+  document.documentElement.lang = "pt-BR";
+  document.title = T(document.title);
+  document.querySelectorAll("[data-t]").forEach(translate);
+  document.querySelectorAll("img[alt]:not([alt=''])").forEach(img => { img.alt = T(img.alt); });
+}
+// Pictures of Chrome in the reader's language: guide/step-*-pt.png next to the English ones.
+if (pt) document.querySelectorAll("img[data-shot]").forEach(img => { img.src = img.dataset.shot.replace(/\.png$/, "-pt.png"); });
+
+// ---------- Browser ----------
 const edge = /\bEdg\//.test(navigator.userAgent), brave = !!navigator.brave;
 const name = edge ? "Edge" : brave ? "Brave" : "Chrome";
 document.querySelectorAll("[data-name]").forEach(n => { n.textContent = name; });
 document.getElementById("address").textContent = (edge ? "edge" : brave ? "brave" : "chrome") + "://extensions";
 if (edge) {
   // Edge puts the switch in the left column.
-  document.querySelector("[data-dev-where]").textContent = "The switch is in the left column of the extensions page.";
-  document.querySelectorAll(".shot").forEach(f => f.insertAdjacentHTML("afterend", '<p class="caption">Picture from Chrome. Edge looks similar, with slightly different names.</p>'));
+  document.getElementById("dev-where").textContent = T("The switch is in the left column of the extensions page.");
+  document.querySelectorAll(".shot").forEach(f => {
+    const p = document.createElement("p");
+    p.className = "caption";
+    p.textContent = T("Picture from Chrome. Edge looks similar, with slightly different names.");
+    f.after(p);
+  });
 }
 
 // The extension folder sits next to this page's folder: ...\host\guide.html -> ...\<dir>. The installer passes <dir>.
@@ -159,7 +243,7 @@ document.querySelectorAll("[data-copy]").forEach(btn => {
       const t = document.createElement("textarea");
       t.value = text; document.body.append(t); t.select(); document.execCommand("copy"); t.remove();
     }
-    btn.textContent = "Copied"; btn.classList.add("done");
+    btn.textContent = T("Copied"); btn.classList.add("done");
     setTimeout(() => { btn.textContent = label; btn.classList.remove("done"); }, 1800);
   });
 });
@@ -169,8 +253,8 @@ function poll() {
   const img = new Image();
   img.onload = () => {
     document.getElementById("status").classList.add("ok");
-    document.getElementById("status-text").textContent = "Toolbelt is active in " + name + ".";
-    document.getElementById("heading").textContent = "All set";
+    document.getElementById("status-text").textContent = T("Toolbelt is active in {0}.", name);
+    document.getElementById("heading").textContent = T("All set");
     document.getElementById("subheading").hidden = true;
     document.getElementById("steps").hidden = true;
     document.getElementById("done").hidden = false;

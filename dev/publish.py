@@ -4,8 +4,12 @@ Usage (from the dev folder):
   python publish.py key                       create the signing key (once, on this computer)
   python publish.py build --notes "text"      only build the files into dev/out/<version>/
   python publish.py release --notes "text"    build and create the GitHub Release (needs gh logged in)
-  python publish.py release --full ...        also attach the full installer, with the tools, for new users
   python publish.py build --local             catalog with a file:/// URL, to test updates offline
+
+Every build and release also makes Toolbelt-Setup.zip, the full installer with the tools in package/tools,
+for new users. Its name never changes, so this link always gives the latest version:
+  https://github.com/<owner>/<repo>/releases/latest/download/Toolbelt-Setup.zip
+Without package/tools the script stops. Only build --local skips the installer.
 
 Before publishing, bump "version" in package/extension/manifest.json. It must be higher than the previous one.
 """
@@ -29,6 +33,10 @@ PACKAGE = DEV.parent / "package"
 OUT = DEV / "out"
 KEY_FILE = Path(os.environ.get("TOOLBELT_SIGNING_KEY") or Path.home() / ".toolbelt" / "signing-key.txt")
 PLACEHOLDER = "PUT_PUBLIC_KEY_HERE"
+# Fixed name: https://github.com/<repo>/releases/latest/download/Toolbelt-Setup.zip always points at the newest one.
+SETUP_NAME = "Toolbelt-Setup.zip"
+TOOLS = PACKAGE / "tools"
+TOOL_FILES = ("python/python.exe", "python/python-version.txt", "yt-dlp.exe", "ffmpeg.exe", "ffprobe.exe", "deno.exe")
 
 
 def load_updater():
@@ -126,6 +134,8 @@ def cmd_build(args):
     version = manifest_version()
     if not U.VERSION.match(version):
         die(f"Invalid version in manifest.json: {version}")
+    if not args.local:
+        check_tools()
     seed = read_key()
     check_js()
     names = package_files()
@@ -148,14 +158,29 @@ def cmd_build(args):
     print(f"  Version {version}: {len(names)} files, {len(data) // 1024} KB")
     print(f"  {folder / zip_name}")
     print(f"  {folder / 'catalog.json'}")
-    if args.full:
-        full = folder / f"Toolbelt-{version}-installer.zip"
-        skip = re.compile(r"^(?:cookies\.txt|download-folder\.txt|install\.log|install\.json|update-test\.json|diagnostics/.*|\.update/.*"
-                          r"|host/start\.cmd|host/[^/]+\.json|tools/yt-dlp\.verified|.*__pycache__/.*)$")
-        everything = sorted(p.relative_to(PACKAGE).as_posix() for p in PACKAGE.rglob("*") if p.is_file())
-        make_zip([n for n in everything if not skip.match(n)], full)
-        print(f"  {full}  ({full.stat().st_size // (1024 * 1024)} MB)")
+    if not args.local:
+        setup = build_setup(folder)
+        print(f"  {setup}  ({setup.stat().st_size // (1024 * 1024)} MB)")
     return version, folder
+
+
+def check_tools():
+    missing = [n for n in TOOL_FILES if not (TOOLS / n).is_file()]
+    if missing:
+        die(f"The full installer needs the tools in {TOOLS}, and these are missing: {', '.join(missing)}.\n"
+            "  Copy the tools folder (portable Python, yt-dlp, FFmpeg, Deno) from an installed Toolbelt\n"
+            "  (%LOCALAPPDATA%\\Programs\\Toolbelt\\tools) into package/tools, or use build --local to test updates only.")
+
+
+def build_setup(folder):
+    """The full installer for new users: the whole package with the tools, under the fixed name Toolbelt-Setup.zip."""
+    check_tools()
+    setup = Path(folder) / SETUP_NAME
+    skip = re.compile(r"^(?:cookies\.txt|download-folder\.txt|install\.log|install\.json|update-test\.json|diagnostics/.*|\.update/.*"
+                      r"|host/start\.cmd|host/[^/]+\.json|tools/yt-dlp\.verified|.*__pycache__/.*|.*(?:Thumbs\.db|desktop\.ini|\.DS_Store))$")
+    everything = sorted(p.relative_to(PACKAGE).as_posix() for p in PACKAGE.rglob("*") if p.is_file())
+    make_zip([n for n in everything if not skip.match(n)], setup, PACKAGE)
+    return setup
 
 
 def cmd_release(args):
@@ -166,9 +191,7 @@ def cmd_release(args):
     if subprocess.run([gh, "release", "view", "v" + manifest_version(), "--repo", repo], capture_output=True).returncode == 0:
         die(f"Version {manifest_version()} is already published. Bump \"version\" in manifest.json.")
     version, folder = cmd_build(args)
-    assets = [str(folder / f"toolbelt-{version}.zip"), str(folder / "catalog.json")]
-    if args.full:
-        assets.append(str(folder / f"Toolbelt-{version}-installer.zip"))
+    assets = [str(folder / f"toolbelt-{version}.zip"), str(folder / "catalog.json"), str(folder / SETUP_NAME)]
     command = [gh, "release", "create", "v" + version, *assets, "--repo", repo, "--title", f"Toolbelt {version}",
                "--notes", args.notes or f"Toolbelt {version}", "--latest"]
     if args.target:
@@ -176,6 +199,7 @@ def cmd_release(args):
     if subprocess.run(command).returncode:
         die("gh could not create the Release. See the message above.")
     print(f"\n  Published: https://github.com/{repo}/releases/tag/v{version}")
+    print(f"  Installer for new users: https://github.com/{repo}/releases/latest/download/{SETUP_NAME}")
     print("  Everyone with Toolbelt receives it at the next update check (every 3 hours by default), or right away via Manage > Check for updates now.")
 
 
@@ -189,7 +213,8 @@ def main():
     for name in ("build", "release"):
         s = sub.add_parser(name)
         s.add_argument("--notes", default="", help="what changed, in one or two sentences (shown inside Toolbelt)")
-        s.add_argument("--full", action="store_true", help="also build the full installer, with the tools")
+        s.add_argument("--full", action="store_true",
+                       help=f"no longer needed: {SETUP_NAME}, the full installer with the tools, is now always built (kept so old commands still work)")
         if name == "build":
             s.add_argument("--local", action="store_true", help="catalog with a file:/// URL for local testing")
         else:
