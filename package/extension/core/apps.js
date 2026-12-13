@@ -167,5 +167,22 @@ globalThis.HUB_APPS = Object.freeze([
     popup: "apps/fullshot/popup.html",
     background: "apps/fullshot/background.js",
     translations: "apps/fullshot/translations.js"
+  },
+  {
+    id: "gist",
+    name: "Gist",
+    description: "A quick summary of any page, without AI, and a private memory of the pages you read so you can find them again. Nothing leaves your computer.",
+    version: "1.0.0",
+    icon: "apps/gist/icon-128.png",
+    enabledByDefault: false,
+    popup: "apps/gist/popup.html",
+    background: "apps/gist/background.js",
+    translations: "apps/gist/translations.js",
+    content: [{
+      js: ["apps/gist/page.js"],
+      matches: ["http://*/*", "https://*/*"],
+      excludeMatches: CALL_SITES,
+      runAt: "document_idle"
+    }]
   }
 ]);
