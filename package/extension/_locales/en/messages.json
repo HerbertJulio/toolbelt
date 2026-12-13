@@ -1,6 +1,6 @@
 {
   "extensionDescription": {
-    "message": "Several apps in one extension, with automatic updates. First app: ClipSaver, a video downloader."
+    "message": "Apps in one extension: video downloads, price history, news, store checks, subscriptions and site time. Updates itself."
   },
   "commandOpen": {
     "message": "Open Toolbelt"

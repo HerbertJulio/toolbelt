@@ -1,8 +1,25 @@
-# Toolbelt for Chrome · 6.1
+# Toolbelt for Chrome · 6.2
 
 Toolbelt is an extension that holds several apps. Click the Toolbelt icon in the Chrome toolbar to see the app grid, like Google's app launcher. You turn each app on or off in **Manage apps**, without installing another extension.
 
-The first app is **ClipSaver**: it downloads videos from YouTube, LinkedIn, TikTok, Instagram, Facebook and any site yt-dlp supports. A green **Download** button appears next to each video. Once the source is ready, the button shows the best quality, for example **Download 1080p**. One click opens the options: format, quality, trim and subtitles.
+The apps:
+
+- **ClipSaver** downloads videos from YouTube, LinkedIn, TikTok, Instagram, Facebook and any site yt-dlp supports. A green **Download** button appears next to each video. Once the source is ready, the button shows the best quality, for example **Download 1080p**. One click opens the options: format, quality, trim and subtitles.
+- **PriceTrail** keeps the price history of the products you open and tells you whether today's price is good.
+- **Briefing** collects news on the topics you choose.
+- **ShopCheck** looks for warning signs on store pages.
+- **Renewals** lists your subscriptions and free trials.
+- **SiteClock** shows the time you spend on each site.
+
+## What's new in 6.2
+
+Five new apps. Each one has its own section below.
+
+- **PriceTrail**: price history on product pages, a fair-price verdict, a warning when a "was" price never existed, and an alert when a followed product gets cheaper.
+- **Briefing**: news on your topics from the main outlets, with a daily summary.
+- **ShopCheck**: checks a store before you buy: how old the site is, the company's CNPJ at Receita Federal, and addresses that imitate big brands.
+- **Renewals**: subscriptions and free trials in one list, the monthly total and a reminder before each charge.
+- **SiteClock**: time per site, daily limits and focus sessions. It starts turned off; turn it on in **Manage apps**.
 
 ## What's new in 6.1
 
@@ -146,6 +163,64 @@ Sites change their layout often. If the button does not appear or a download fai
 The diagnostic report saves the page structure around the videos: button names, links and attributes. It saves no passwords or cookies and never leaves the computer. The folder keeps only the 15 most recent files.
 
 If the install fails, the details are in **install.log** in the program folder. If an automatic update fails, the message appears in **Manage apps → Updates**, and the previous version keeps working.
+
+## PriceTrail: price history
+
+Open a product page in a store and PriceTrail records its price. A small price pill appears at the bottom right of the page; click it to see the chart, the lowest, average and highest prices, and a verdict:
+
+- **Good price**: at or near the lowest price recorded.
+- **High price**: at least 10% above the average.
+- **Normal price**: in between.
+- **Tracking**: fewer than 3 prices or less than 2 days of history, so no verdict yet.
+
+The history only contains prices PriceTrail saw on this computer, when you opened the page or when it checked a followed product. The card says since when.
+
+Turn on **Notify me when the price drops** to have PriceTrail check the product's page in the background and notify you when the price drops. **Only below** sets a target price. The popup lists followed and recent products, and its settings set how often followed products are checked.
+
+**Discount looks inflated**: when the page shows a "was" price that never appeared in at least 14 days of history, or a "discount" that only brings back the price from before a recent rise, the card says so, with the dates.
+
+Mercado Livre blocks automatic checks. Its prices update when you open the product page.
+
+## Briefing: news on your topics
+
+Add topics in the **Topics** tab (for example "inteligência artificial" or "Palmeiras"), or pick a suggested one. Briefing searches Google News for stories from the last 7 days and, by default, keeps only stories from major outlets. Turn **Major outlets only** off for a topic to see every source.
+
+The **News** tab shows the stories, newest first, with chips to filter by topic. Unread stories have a dot. The **Daily summary** notification, at the time you choose, lists the new stories; click it to read them.
+
+The language of the news follows Toolbelt's language (Brazilian or US edition). Story links go through Google News before the outlet's site opens.
+
+## ShopCheck: before you buy
+
+On store pages, ShopCheck checks for warning signs. A pill appears at the top right only when it finds one; click it to see each sign and its source.
+
+- **Site age**: the domain's creation date from the public registry (Registro.br for .br, the registry of each domain otherwise). Created less than 90 days ago: **Warning signs**. Less than a year: **Be careful**.
+- **CNPJ**: the company number in the page footer is validated and looked up at Receita Federal through BrasilAPI: company name, city, opening date and status. An invalid number or an inactive company is a warning sign; a company opened less than 6 months ago calls for care.
+- **Look-alike address**: an address that uses a big brand's name but is not its official site.
+- **No HTTPS** on a store page.
+
+These are warning signs, not proof. Big, well-known stores are skipped. ShopCheck sends only the domain to its registry and the CNPJ to BrasilAPI. **Don't warn me on this site** silences a site; the popup shows the current site's result, recent stores and the settings.
+
+## Renewals: subscriptions and free trials
+
+Add each subscription with its price, cycle (weekly to yearly) and next charge date. For a free trial, add the end date and the price after it. Common services are suggested as you type; they only fill the category, you type the price.
+
+- **Overview**: the total per month and per year, the charges of the next 30 days, spending by category, and notes such as a price that went up or two video services at the same time.
+- **All**: every subscription, with edit, account page, cancel and delete. Cancelled ones stay in a separate list.
+- **Reminders**: a notification some days before each charge and before a trial ends, at the hour you choose in **Settings**.
+- **Settings**: export and import a JSON backup.
+
+Everything stays in this browser. Renewals does not connect to banks and sends nothing anywhere. A trial that ends without being cancelled is treated as paid from then on.
+
+## SiteClock: time per site
+
+SiteClock starts turned off. Turn it on in **Manage apps**.
+
+It counts time only while a page is on screen, the window is in front and you are using it, or a video is playing. It stores only site names and minutes, in this browser.
+
+- **Today** and **Week**: total time and the sites you used most.
+- **Limits**: a daily limit per site. When you reach it, a pause screen covers the site. You can close the tab, take 5 more minutes (twice a day) or ignore the limit for today.
+- **Focus session**: 25, 50 or 90 minutes. During the session, the sites on your distracting list show the pause screen.
+- **Settings**: sites never tracked, how many days to keep, and delete all data.
 
 ## For maintainers
 

@@ -1,6 +1,6 @@
 {
   "extensionDescription": {
-    "message": "Vários apps em uma extensão, com atualização automática. Primeiro app: ClipSaver, para baixar vídeos."
+    "message": "Apps numa extensão: baixar vídeos, histórico de preços, notícias, checar lojas, assinaturas e tempo por site. Atualiza sozinha."
   },
   "commandOpen": {
     "message": "Abrir o Toolbelt"

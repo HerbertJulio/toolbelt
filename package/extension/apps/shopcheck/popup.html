@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>ShopCheck</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header class="top">
+  <img src="icon-32.png" width="26" height="26" alt="">
+  <div class="brand"><strong>ShopCheck</strong><span>This tab's site</span></div>
+</header>
+
+<main>
+  <section id="site" class="card site" aria-live="polite" aria-label="This tab's site"></section>
+
+  <section class="block" aria-labelledby="h-recent">
+    <div class="head"><h2 id="h-recent">Recently checked stores</h2></div>
+    <ul id="recent" class="list"></ul>
+    <p id="recent-empty" class="empty" hidden>Store pages you visit show up here with their verdict.</p>
+  </section>
+
+  <section class="block" aria-labelledby="h-settings">
+    <div class="head"><h2 id="h-settings">Settings</h2></div>
+    <div class="card">
+      <label class="switch-row">
+        <span><b>Show warning signs on store pages</b><small>When off, ShopCheck only checks a site when you open it here.</small></span>
+        <input id="warn" type="checkbox" role="switch" checked>
+      </label>
+      <div class="silenced">
+        <span class="sub">Sites you silenced</span>
+        <ul id="silenced" class="list compact"></ul>
+        <p id="silenced-empty" class="hint" hidden>None yet. Use "Don't warn me on this site" on a warning to add one.</p>
+      </div>
+      <div class="actions"><button id="clear" class="secondary" type="button">Clear history</button></div>
+    </div>
+  </section>
+
+  <p id="note" role="status" aria-live="polite"></p>
+  <p class="privacy">ShopCheck sends the site's domain to its public registry (Registro.br or another RDAP registry) and the CNPJ shown on the page to BrasilAPI (Receita Federal data). Nothing else leaves this computer. Results are kept here for up to 30 days.</p>
+</main>
+<script src="/core/i18n.js"></script>
+<script src="/apps/shopcheck/translations.js"></script>
+<script src="popup.js"></script>
+<script src="/core/back-button.js"></script>
+</body>
+</html>
