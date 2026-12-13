@@ -1,0 +1,18 @@
+# gitleaks configuration for Toolbelt.
+# Keeps the default secret rules and allowlists the public constants that ship with every
+# install (the extension key and the updater's Ed25519 public key). These are published to
+# every user by design, so they are not secrets.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Intentional public constants, not secrets"
+regexTarget = "line"
+regexes = [
+  '''MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuTcIN2wL9kjyQMGgR8xbC''',
+  '''df5d33be9b33faedaf8eb8be70b07544b0369c9a1c077fb5e607707fa74dcfd5''',
+]
+paths = [
+  '''package/extension/manifest\.json''',
+]
