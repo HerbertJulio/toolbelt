@@ -1,8 +1,14 @@
-# Create a new Toolbelt app
+# Create or change a Toolbelt app
 
-Anyone can propose a new app for Toolbelt: write it (with or without an AI assistant),
-open a pull request, and the maintainer reviews and merges it. An automatic security
-check runs on every pull request before anything is merged.
+Anyone can propose a new app for Toolbelt, or a fix or improvement to an existing one:
+write it (with or without an AI assistant), open a pull request, and the maintainer
+reviews and merges it. An automatic security check runs on every pull request before
+anything is merged.
+
+- [Create a new app](#create-a-new-app)
+- [Change an existing app](#change-an-existing-app)
+- [Prompt for your AI assistant](#prompt-for-your-ai-assistant)
+- [What the security check blocks](#what-the-security-check-blocks)
 
 Toolbelt is a Chrome extension (Manifest V3) that holds small apps behind one icon. Every
 app is plain HTML, CSS and JavaScript: **no build step, no npm packages, no frameworks**.
@@ -12,7 +18,7 @@ so the rules below are strict on purpose.
 Toolbelt is free, has no ads, no accounts and no tracking. Apps follow the same idea:
 **no payments, no analytics, and the user's data stays on their own computer.**
 
-## The quick path
+## Create a new app
 
 You need a GitHub account, [Git](https://git-scm.com) (or
 [GitHub Desktop](https://desktop.github.com)), [Python 3](https://www.python.org) and
@@ -61,6 +67,45 @@ You need a GitHub account, [Git](https://git-scm.com) (or
 
 Do not change the version numbers (`manifest.json`, `apps.js`): the maintainer sets them
 when publishing. Do not add release files.
+
+## Change an existing app
+
+Fixes and improvements to an app follow the same path, without the skeleton.
+
+1. **Fork** this repository and clone your fork (step 1 above).
+2. **Create a branch** named after the app and the change:
+
+   ```sh
+   git checkout -b fix/pricetrail-kabum-price
+   ```
+
+3. **Find the app's folder** in `package/extension/apps/`:
+
+   | App | Folder |
+   | --- | --- |
+   | ClipSaver | `clipsaver/` |
+   | PriceTrail | `pricetrail/` |
+   | Briefing | `briefing/` |
+   | ShopCheck | `shopcheck/` |
+   | Renewals | `renewals/` |
+   | SiteClock | `siteclock/` |
+   | PopOut | `popout/` |
+
+   Inside it: `background.js` runs in the extension's background, `popup.html`/`.css`/`.js`
+   is the window that opens from the Toolbelt grid, `page.js` (when present) runs on web
+   pages, and `translations.js` holds the Portuguese texts.
+4. **Make the change** in that folder only. Every new or changed English text the user
+   sees needs its Portuguese entry in `translations.js`.
+5. **Try it in Chrome** (step 5 above). After each change, click the reload arrow on the
+   Toolbelt card in `chrome://extensions`, then reload the web page you test on.
+6. **Run the checks**, **commit**, **push** and **open the pull request** (steps 6 to 8
+   above). Use a commit message like `fix(pricetrail): read the KaBuM price again`.
+
+Keep one app per pull request. ClipSaver also uses a small Windows program (the bridge in
+`package/host/`) to run yt-dlp and FFmpeg; changes there, and in `package/extension/core/`,
+`dev/` and `.github/`, are for the maintainer only: the security check blocks them in
+pull requests from outside. If an app needs one of them changed, open an issue that
+explains why.
 
 ## Prompt for your AI assistant
 
