@@ -156,5 +156,16 @@ globalThis.HUB_APPS = Object.freeze([
       excludeMatches: CALL_SITES,
       runAt: "document_idle"
     }]
+  },
+  {
+    id: "fullshot",
+    name: "FullShot",
+    description: "Captures a whole web page, not just the visible part, and saves it as a PNG image or a PDF.",
+    version: "1.0.0",
+    icon: "apps/fullshot/icon-128.png",
+    enabledByDefault: false,
+    popup: "apps/fullshot/popup.html",
+    background: "apps/fullshot/background.js",
+    translations: "apps/fullshot/translations.js"
   }
 ]);

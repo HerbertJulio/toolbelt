@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>FullShot</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header class="top">
+  <img src="icon-32.png" width="26" height="26" alt="">
+  <div class="brand"><strong translate="no">FullShot</strong><span>Whole-page screenshots</span></div>
+</header>
+
+<main>
+  <button id="full" class="shoot" type="button" disabled>
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="6" y="2.5" width="12" height="19" rx="2"/>
+      <path d="M9 7h6M9 10.5h6M9 14h4"/>
+    </svg>
+    <span>Capture whole page</span>
+  </button>
+  <button id="visible" class="shoot second" type="button" disabled>
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8M21 16v2.5a2.5 2.5 0 0 1-2.5 2.5H16M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16"/>
+    </svg>
+    <span>Capture visible part</span>
+  </button>
+
+  <section id="progress" class="card progress" hidden>
+    <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+    <div class="row">
+      <span id="progress-text" aria-live="polite">Getting the page ready…</span>
+      <button id="stop" class="link" type="button">Stop</button>
+    </div>
+    <p class="hint">You can close this window: the capture goes on, and the result opens in a new tab.</p>
+  </section>
+
+  <p id="note" role="status" aria-live="polite"></p>
+
+  <section class="block" aria-labelledby="h-tips">
+    <div class="head"><h2 id="h-tips">Tips</h2></div>
+    <ul class="tips">
+      <li>Keep the page in front until the capture ends: FullShot scrolls it by itself and puts it back.</li>
+      <li>Menus and buttons that stay on screen while you scroll show up only once.</li>
+      <li>Save the result as PNG or PDF, or copy it. Captures never leave this computer.</li>
+    </ul>
+  </section>
+</main>
+<script src="/core/i18n.js"></script>
+<script src="/apps/fullshot/translations.js"></script>
+<script src="popup.js"></script>
+<script src="/core/back-button.js"></script>
+</body>
+</html>

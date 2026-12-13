@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>FullShot</title>
+<link rel="icon" href="icon-32.png">
+<link rel="stylesheet" href="result.css">
+</head>
+<body>
+<header class="bar">
+  <div class="who">
+    <img src="icon-32.png" width="28" height="28" alt="">
+    <div class="brand">
+      <strong translate="no">FullShot</strong>
+      <span class="source"><a id="page" translate="no" target="_blank" rel="noopener noreferrer"></a><span id="when"></span></span>
+    </div>
+  </div>
+  <div class="tools" id="tools" hidden>
+    <span id="size" class="size"></span>
+    <div class="zoom" role="group" aria-label="Zoom">
+      <button id="fit" type="button" aria-pressed="true" title="Fit the width of the window">Fit</button>
+      <button id="actual" type="button" aria-pressed="false" title="Same size as on the page">100%</button>
+    </div>
+    <button id="png" class="action primary" type="button">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>
+      <span>Save PNG</span>
+    </button>
+    <button id="pdf" class="action" type="button">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+      <span>Save PDF</span>
+    </button>
+    <button id="copy" class="action" type="button">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+      <span>Copy image</span>
+    </button>
+  </div>
+</header>
+
+<div id="notes" class="notes" hidden></div>
+<nav id="parts" class="parts" aria-label="Images" hidden></nav>
+
+<main id="view" class="view fit">
+  <p id="message" class="message" hidden></p>
+</main>
+
+<p id="status" class="status" role="status" aria-live="polite"></p>
+<script src="/core/i18n.js"></script>
+<script src="/apps/fullshot/translations.js"></script>
+<script src="pdf.js"></script>
+<script src="result.js"></script>
+</body>
+</html>
