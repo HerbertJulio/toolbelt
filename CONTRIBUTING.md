@@ -132,6 +132,10 @@ Fixes and improvements to an app follow the same path, without the skeleton.
    | Renewals | `renewals/` |
    | SiteClock | `siteclock/` |
    | PopOut | `popout/` |
+   | CleanLink | `cleanlink/` |
+   | SiteNotes | `sitenotes/` |
+   | FullShot | `fullshot/` |
+   | Gist | `gist/` |
 
    Inside it: `background.js` runs in the extension's background, `popup.html`/`.css`/`.js`
    is the window that opens from the Toolbelt grid, `page.js` (when present) runs on web

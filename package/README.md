@@ -1,4 +1,4 @@
-# Toolbelt for Chrome · 6.3
+# Toolbelt for Chrome · 6.4
 
 Toolbelt is an extension that holds several apps. Click the Toolbelt icon in the Chrome toolbar to see the app grid, like Google's app launcher. You turn each app on or off in **Manage apps**, without installing another extension.
 
@@ -11,6 +11,20 @@ The apps:
 - **Renewals** lists your subscriptions and free trials.
 - **SiteClock** shows the time you spend on each site.
 - **PopOut** floats the video of the page in a small window that stays on top of other programs.
+- **CleanLink** copies links without trackers.
+- **SiteNotes** keeps a sticky note for each site.
+- **FullShot** captures a whole page as an image or a PDF.
+- **Gist** summarizes any page without AI and remembers the pages you read, if you want.
+
+## What's new in 6.4
+
+Four new apps. Each one has its own section below.
+
+- **CleanLink**: copies links without trackers (utm, fbclid, gclid and others), opens redirect links and shortens store links. Right-click any link or page, or use the app. Starts turned off.
+- **SiteNotes**: a sticky note for each site, or for one page, that shows up again when you come back. Starts turned off.
+- **FullShot**: captures a whole page, not just the visible part, and saves it as PNG or PDF, or copies it.
+- **Gist**: a quick summary of any page, without AI, and an optional memory of the pages you read, searchable later. Starts turned off; the memory has its own switch, also off.
+- **Easier install**: one download link (`Toolbelt-Setup.zip`), INSTALL.cmd works straight from the zip, and the installer and its guide speak Portuguese when Windows and Chrome do.
 
 ## What's new in 6.3
 
@@ -253,6 +267,43 @@ PopOut picks the video that is playing; when none is, the largest one on screen.
 - Chrome floats one video at a time: floating a video from another tab replaces the first one.
 - If **Alt + Shift + F** does nothing, another extension may have the same shortcut. Choose another one with **Change** in the PopOut app or in **chrome://extensions/shortcuts**.
 - PopOut stores nothing and sends nothing anywhere.
+
+## CleanLink: links without trackers
+
+CleanLink removes the tracking codes that sites add to links (utm_source, fbclid, gclid, si and many others), opens redirect links from Google, Facebook, Instagram, YouTube, LinkedIn and Outlook, and shortens store links, for example an Amazon link to `amazon.com.br/dp/<code>`. Parameters a link needs, such as a YouTube video and its start time, stay.
+
+- **The app**: shows the current page's clean link, what was removed, and a **Copy clean link** button. Paste any link in the box to clean it.
+- **Right-click**: **Copy clean link with CleanLink** on a link, or **Copy clean page link with CleanLink** on the page.
+- **Clean links when I copy them** (off by default): when you copy a text that is just one web address, it goes to the clipboard clean. Other text is never changed.
+- Everything happens on your computer: CleanLink opens no link and sends nothing anywhere. Short links such as bit.ly stay as they are.
+
+## SiteNotes: a note for each site
+
+Write a note for a site and it shows up again, in the bottom-left corner, every time you come back. Choose **Whole site** or **Only this page**, and one of four colors.
+
+- **On the page**: edit the note right there (it saves by itself), drag it anywhere (the place is remembered for that site), minimize it to a small tab, or close it for this visit.
+- **Right-click**: **Add note to this site**; selected text goes into the note.
+- **The app**: the note for the current site and, under **All notes**, every note with search, open and delete. **Export** saves a backup file; **Import** reads it back.
+- Up to 5,000 characters per note and 500 notes. Notes stay on your computer and never show up or get saved in incognito windows.
+
+## FullShot: whole-page capture
+
+Open FullShot on the page and click **Capture whole page** (or **Capture visible part**). The page scrolls by itself while FullShot captures it, then goes back to where you were. The result opens in a new tab with **Save PNG**, **Save PDF** and **Copy image**.
+
+- Bars that stay on screen, such as a site's header or a cookie notice, appear once, not on every screen.
+- Very long pages are split into several images, up to 60,000 pixels.
+- Chrome's own pages, the Web Store and PDF files cannot be captured; FullShot says so.
+- Captures stay on your computer; FullShot keeps the last five and deletes them when you turn the app off.
+
+## Gist: summary and reading memory
+
+**Summary**: open Gist on any page and click **Summarize this page**. You get the main sentences of the text in their original order, the key terms, the outline (click a heading to go there), facts found on the page (dates and deadlines, prices, percentages, phone numbers, e-mails), the page type and reading time. Products, recipes and videos get their own card. **Copy summary** copies it as text. Gist picks sentences from the page and does not rewrite them; it works best on articles, documentation and Wikipedia.
+
+**Memory** (off until you turn it on in the app): Gist remembers the pages you really read (about 20 seconds with scrolling, or 45 seconds) so you can search them later, in Portuguese or English, without accents if you like: "react tutorial", "receita bolo".
+
+- Never remembered: incognito windows, banks and brokers, government sites, e-mail, messaging, health portals, personal files, login, cart, checkout and payment pages, search results, and pages with password or card fields.
+- **Pause for 1 hour**, **Never remember this site**, delete one page or everything, and export.
+- Everything stays on your computer, in Chrome's storage for the extension. Gist sends nothing anywhere.
 
 ## For maintainers
 
