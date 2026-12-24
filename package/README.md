@@ -1,4 +1,4 @@
-# Toolbelt for Chrome · 6.4
+# Toolbelt for Chrome · 6.5
 
 Toolbelt is an extension that holds several apps. Click the Toolbelt icon in the Chrome toolbar to see the app grid, like Google's app launcher. You turn each app on or off in **Manage apps**, without installing another extension.
 
@@ -15,6 +15,14 @@ The apps:
 - **SiteNotes** keeps a sticky note for each site.
 - **FullShot** captures a whole page as an image or a PDF.
 - **Gist** summarizes any page without AI and remembers the pages you read, if you want.
+
+## What's new in 6.5
+
+- **Whole playlist in one click**: on a YouTube playlist, the ClipSaver popup shows **Download whole playlist**. Every video goes into its own folder named after the playlist, numbered in order. Click again later and only the new videos are downloaded. Pasting a playlist link in **Video link** does the same.
+- **Problem report**: Toolbelt keeps a list of the errors it meets, only on this computer. **Manage apps → Help** saves or copies a report to send, or opens a GitHub issue. No passwords, cookies or page content; addresses keep only the site and path.
+- **Update notices**: when a new version exists, the popup says so, with an **Install now** button, also with automatic updates off. After an update, it shows what changed.
+- **Streaming services with DRM** (Netflix, Prime Video, Disney+, Max, Globoplay, Spotify and others): ClipSaver pauses itself and explains why. Their videos are encrypted and cannot be downloaded.
+- **Installer**: running INSTALL.cmd again updates the folder Chrome actually loads, so you no longer need to remove and load the extension again.
 
 ## What's new in 6.4
 
@@ -80,7 +88,9 @@ Everything goes into **%LOCALAPPDATA%\Programs\Toolbelt**, the program folder. I
 2. It swaps the files in the program folder and keeps the previous version. If something fails midway, the previous version comes back.
 3. It reloads the extension when you switch tabs. If a download is running, it waits for it to finish.
 
-**Manage apps → Updates** shows the status, the release notes of the latest version, the **Check for updates now** button, the **Update automatically** switch and how often to check. With the switch off, Toolbelt does not check on its own: a new version only arrives when you click **Check for updates now**.
+**Manage apps → Updates** shows the status, the release notes of the latest version, the **Check for updates now** button, the **Update automatically** switch and how often to check. With the switch off, Toolbelt still checks, but does not install: the popup and a notification say a new version exists, with an **Install now** button.
+
+After an update, the popup shows the new version and what changed. If updates keep failing, the popup says so and links to the install steps.
 
 The yt-dlp in the program folder also updates itself every two days, and sooner when a site stops working.
 
@@ -138,6 +148,7 @@ To change the shortcuts, use **Settings → Keyboard shortcuts → Change shortc
 
 Open Toolbelt and click **ClipSaver**:
 
+- **Playlist** appears on a YouTube playlist (an address with **list=**). **Download whole playlist** queues every video in the default format, in a folder named after the playlist, numbered in order. Videos already downloaded, private or removed are skipped. **Stop** cancels the rest. **Choose videos** opens the side panel.
 - **On this page** lists the videos found, with the one visible on screen first. **Download** uses the default format. **⋯** opens the full options for the video.
 - **Video link** downloads any address yt-dlp accepts, even without opening the page.
 - **Download button format** sets the default (Video, MP3 or No audio) and the maximum quality.
@@ -151,7 +162,7 @@ During a download, a progress ring spins around the icon in the Chrome toolbar. 
 The panel button in the ClipSaver popup opens Chrome's side panel, with four tabs.
 
 - **Videos**: every video on the tab, with a four-second preview, search and filters by status, site, resolution, orientation, duration, audio, FPS, size, subtitles and format. **Download all** uses the filtered result. Opening a video shows the full options, **Save thumbnail** (a .jpg named after the video) and **Copy link with these options**.
-- **Playlist**: recognizes the tab's address when it contains **list=**, or takes a YouTube playlist link. Load the videos, filter, select and download. Optional numbering keeps the original order in the file names.
+- **Playlist**: recognizes the tab's address when it contains **list=**, or takes a YouTube playlist link. Load the videos, filter, select and download. Optional numbering keeps the original order in the file names. **Download entire playlist** reads every page of the list and downloads it into its own folder, like the popup button.
 - **Downloads**: queue, progress and history. Each item has **Open**, **Show in folder**, **Retry** and **Remove from list**. **Clear finished** only clears the list; the files stay on disk.
 - **Settings**: everything saves as soon as you change it.
   - **Default download**: default format and quality, subtitles, and what happens when the button is clicked.
@@ -174,7 +185,7 @@ The default folder is **%USERPROFILE%\Downloads\Videos**. The choice made in **S
 
 The installer puts yt-dlp, FFmpeg, Deno and Python in the **tools** folder inside the program folder. These copies take precedence over the ones on PATH. Deno is the JavaScript engine YouTube requires to unlock every quality. **Settings → Tools installed on Windows** shows the versions and paths in use. The packaged yt-dlp updates itself from the internet right after install and every two days after that.
 
-Calls, camera, screen sharing, live streams and DRM-protected videos are not downloaded. Availability depends on your account's access, the source the site delivers and the yt-dlp version.
+Calls, camera, screen sharing, live streams and DRM-protected videos are not downloaded. On streaming services with DRM (Netflix, Prime Video, Disney+, Max, Globoplay, Apple TV, Spotify and others) ClipSaver pauses itself: their videos are encrypted and no tool may unlock them. Availability depends on your account's access, the source the site delivers and the yt-dlp version.
 
 ## Something did not work on a site
 
@@ -185,6 +196,8 @@ Sites change their layout often. If the button does not appear or a download fai
 3. The file goes to the **diagnostics** folder inside the program folder. Use it to adjust the extension to that site.
 
 The diagnostic report saves the page structure around the videos: button names, links and attributes. It saves no passwords or cookies and never leaves the computer. The folder keeps only the 15 most recent files.
+
+For errors in the extension itself, open **Manage apps → Help** and click **Save problem report** (or **Copy report**, or **Report on GitHub**). The report lists the Toolbelt version, the apps turned on, the update status, the bridge tools and the recent errors. It holds no passwords, cookies or page content, and addresses keep only the site and path. **Clear list** empties it.
 
 If the install fails, the details are in **install.log** in the program folder. If an automatic update fails, the message appears in **Manage apps → Updates**, and the previous version keeps working.
 

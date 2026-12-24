@@ -18,7 +18,7 @@ const busy=["queued","checking","running","cancelling"], finished=["done","faile
 const indicator=ClipSaverIndicator.create(chrome.action,()=>[...jobs.values()],()=>readyCount());
 const tell=(tab,msg,target)=>tab>=0?chrome.tabs.sendMessage(tab,msg,target).catch(()=>{}):Promise.resolve();
 // An app disabled in Toolbelt counts as paused on every site.
-const paused=(url)=>!Hub.isEnabled(APP) || !R.publicUrl(url) || preferences.hiddenSites.includes(R.hostOf(url));
+const paused=(url)=>!Hub.isEnabled(APP) || !R.publicUrl(url) || !!R.drm(url) || preferences.hiddenSites.includes(R.hostOf(url));
 const rowStore=r=>session.set({["media/"+r.id]:r});
 const jobStore=j=>session.set({["download/"+j.id]:j});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -49,7 +49,7 @@ function updateRow(r){
   return rowStore(r);
 }
 function jobView(j){return {id:j.id,media:j.media,tab:j.tab,title:j.title,phase:j.phase,stage:j.stage,percent:j.percent,speed:j.speed||"",eta:j.eta||"",
-  created:j.created,finished:j.finished||0,options:j.options,site:j.site||"",url:j.url||"",poster:j.poster||"",
+  created:j.created,finished:j.finished||0,options:j.options,batch:j.batch||"",site:j.site||"",url:j.url||"",poster:j.poster||"",
   file:j.file && {name:j.file.name,folder:j.file.folder,canReveal:!!j.file.receipt,notice:j.file.notice}};}
 function updateJob(j){
   void tell(j.tab,{op:"jobUpdate",job:jobView(j)});indicator.refresh();
@@ -65,7 +65,7 @@ let historyWrite=Promise.resolve();
 function rebuildSaved(){savedKeys=new Set(history.filter(h=>h.phase==="done"&&h.url).map(h=>F.identity(h.url)));}
 function remember(j){
   const entry={...jobView(j),receipt:j.file?.receipt||""};
-  history=[entry,...history.filter(h=>h.id!==j.id)].slice(0,200);
+  history=[entry,...history.filter(h=>h.id!==j.id)].slice(0,1000);
   if(j.phase==="done"&&j.url)savedKeys.add(F.identity(j.url));
   historyWrite=historyWrite.catch(()=>{}).then(()=>local.set({history}));
   return historyWrite;
@@ -314,6 +314,21 @@ async function register(m,s,tab){
   return {row:badge(r),job:latest?jobView(latest):null};
 }
 let downloadsActive=0;const readyQueue=[];
+// Playlist downloads: one notification for the whole list instead of one per video.
+const batches=new Map();
+const batchStore=b=>session.set({["batch/"+b.id]:b});
+async function batchFinished(j){
+  const b=batches.get(j.batch);if(!b)return;
+  if(j.phase==="done")b.done++;else if(j.phase==="failed")b.failed++;else b.cancelled++;
+  await batchStore(b);
+  const open=[...jobs.values()].some(x=>x.batch===b.id&&busy.includes(x.phase));
+  if(open||b.reading)return;
+  batches.delete(b.id);await session.remove("batch/"+b.id);
+  if(!preferences.notify||!chrome.notifications||!b.done&&!b.failed)return;
+  chrome.notifications.create("batch/"+b.id,{type:"basic",iconUrl:Hub.url("apps/clipsaver/icon-128.png"),priority:0,
+    title:tr("Playlist downloaded"),message:(b.title||tr("YouTube playlist")).slice(0,120)+"\n"+
+      tr(b.failed?"{done} saved · {failed} failed":"{done} saved",{done:b.done,failed:b.failed})+(b.folder?"\n"+tr("Folder: {folder}",{folder:b.folder}):"")}).catch?.(()=>{});
+}
 async function compactJobs(){
   const done=[...jobs.values()].filter(j=>finished.includes(j.phase)).sort((a,b)=>b.created-a.created);
   const removed=done.slice(60);for(const j of removed)jobs.delete(j.id);
@@ -327,6 +342,7 @@ function workDownloads(){
   }
 }
 function notify(j){
+  if(j.batch&&batches.has(j.batch))return; // the playlist gets one notification at the end
   if(!preferences.notify || !chrome.notifications || j.phase==="cancelled")return;
   const ok=j.phase==="done";
   chrome.notifications.create("job/"+j.id,{type:"basic",iconUrl:Hub.url(ok?"apps/clipsaver/icon-128.png":"apps/clipsaver/downloading-128.png"),priority:0,
@@ -361,7 +377,7 @@ async function runJob(j){
         const sourceHeightUnknown=Boolean(n && options.height && !info.qualities.length);
         R.validate(info,sourceHeightUnknown?{...options,height:0}:options);
         const request=await withSession({op:"download",url:source.url,referer:r.referer,entry:source.url===r.entryUrl?r.entry||0:0,...options,sourceHeightUnknown,order:j.order||0,
-          title:r.info.title||"",bestHeight:info.qualities.find(q=>options.mode!=="full" || q.sound)?.height || 0});
+          title:r.info.title||"",subfolder:j.folder||"",bestHeight:info.qualities.find(q=>options.mode!=="full" || q.sound)?.height || 0});
         j.file=await native(request,progress,signal);
         break;
       }catch(e){
@@ -370,10 +386,13 @@ async function runJob(j){
       }
     }
     j.phase="done";j.stage="File saved";
-  }catch(e){j.phase=e.code==="cancelled"?"cancelled":"failed";j.stage=j.phase==="cancelled"?"Cancelled":e.message;}
+  }catch(e){
+    j.phase=e.code==="cancelled"?"cancelled":"failed";j.stage=j.phase==="cancelled"?"Cancelled":e.message;
+    if(j.phase==="failed")void HubLog.add({app:APP,msg:"Download failed on "+(j.site||"a site")+": "+e.message,where:j.url||""});
+  }
   owners.delete(j.id);if(signatures.get(j.signature)===j.id)signatures.delete(j.signature);
   j.percent=null;j.speed="";j.eta="";j.finished=Date.now();delete j.source;delete j.requested;delete j.prefs;
-  await updateJob(j);await remember(j);notify(j);await compactJobs();
+  await updateJob(j);await remember(j);notify(j);if(j.batch)await batchFinished(j);await compactJobs();
   const r=rows.get(j.media);if(r&&j.phase==="done")await updateRow(r);
   if(![...jobs.values()].some(x=>busy.includes(x.phase)))Hub.idle();
 }
@@ -390,7 +409,7 @@ async function enqueue(list,options,batch=null){
       const j={id:crypto.randomUUID(),tab:r.tab,media:r.id,title:r.info?.title||r.hint.title,created:Date.now(),site:r.site||"",url:r.share||r.url||r.sources?.[0]?.url||"",
         poster:R.publicUrl(r.info?.poster||r.hint?.poster)||"",
         phase:"queued",stage:"Queued",percent:null,signature,source:structuredClone(r),requested:wanted,prefs:{mode:preferences.mode,limit:preferences.limit,subs:preferences.subs}};
-      if(batch){j.batch=batch.id;j.order=batch.numbered?r.order:0;}
+      if(batch){j.batch=batch.id;j.order=batch.numbered?r.order:0;j.folder=batch.folder||"";}
       jobs.set(j.id,j);signatures.set(signature,j.id);
       try {await updateJob(j);} catch(e){jobs.delete(j.id);if(signatures.get(signature)===j.id)signatures.delete(signature);throw e;}
       added.push(j.id);readyQueue.push(j);workDownloads();
@@ -442,6 +461,7 @@ async function hydrate(){
     if(k.startsWith("media/")){v.visible=false;v.watchers={};v.page=R.routeKey(v.page);v.key=rowKey(v.tab,v.page,v.sources[0].url,v.child?v.entry:0);if(v.status==="checking" || v.status==="ready"&&v.info?.api!==API){v.status="found";v.info=null;v.readyAt=0;}rows.set(v.id,v);index.set(v.key,v.id);sequence=Math.max(sequence,v.order);}
     if(k.startsWith("playlist/")){if(v.phase==="reading")v.phase="paused";playlists.set(v.tab,v);}
     if(k.startsWith("focus/"))focus.set(Number(k.slice(6)),v);
+    if(k.startsWith("batch/")){v.reading=false;batches.set(v.id,v);}
     if(k.startsWith("download/")){
       jobs.set(v.id,v);
       if(v.phase==="queued"){readyQueue.push(v);signatures.set(v.signature,v.id);}
@@ -532,7 +552,15 @@ function looseRow(raw,tab,title){
   return {id:"link/"+crypto.randomUUID(),tab:tab??-1,page:target,referer:target,site:R.hostOf(target),order:++sequence,kind,
     sources:[{url:target,kind}],hint:{title:title||R.hostOf(target)||"Link"},share:R.cleanShare(target),status:"found",visible:false,docs:[],info:null,readyAt:0,error:""};
 }
+const DRM_TEXT="{service} locks its videos with DRM, so no program can save them. Use the download button in the {service} app to watch offline.";
 async function downloadLink(raw,tab,title){
+  const service=R.drm(String(raw||"").trim());
+  if(service)throw Error(tr(DRM_TEXT,{service:serviceName(service)}));
+  if(R.youtubePlaylist(raw)&&/[?&]list=/.test(raw)&&!/[?&]v=/.test(raw)&&tab>=0){
+    // A playlist link: the whole list is queued, as with "Download whole playlist".
+    const head=await readPlaylist(tab,raw,{numbered:true,folder:true,options:null});
+    return {added:[],skipped:[],choice:tr("playlist"),title:head.title,playlist:true};
+  }
   const r=looseRow(raw,tab,title);
   const out=await enqueue([r],null);
   if(!out.added.length)throw Error(out.skipped[0]?.error||"The link could not be queued.");
@@ -565,16 +593,30 @@ Hub.register(APP,{
   busy:()=>[...jobs.values()].some(j=>busy.includes(j.phase))
 });
 function playlistHead(s){
-  return s?{url:s.url,title:s.title,phase:s.phase,error:s.error,available:s.items.length,skipped:s.skipped,duplicates:s.duplicates,rev:s.rev}:null;
+  return s?{url:s.url,title:s.title,phase:s.phase,error:s.error,available:s.items.length,skipped:s.skipped,duplicates:s.duplicates,rev:s.rev,
+    auto:s.auto?{queued:s.auto.queued,saved:s.auto.saved,unavailable:s.auto.unavailable}:null}:null;
 }
 function storePlaylist(s){s.rev++;return session.set({["playlist/"+s.tab]:s});}
-async function readPlaylist(tab,raw){
+function serviceName(host){return ({"netflix.com":"Netflix","primevideo.com":"Prime Video","disneyplus.com":"Disney+","max.com":"Max","hbomax.com":"Max","play.max.com":"Max",
+  "globoplay.globo.com":"Globoplay","tv.apple.com":"Apple TV","music.apple.com":"Apple Music","paramountplus.com":"Paramount+","starplus.com":"Star+",
+  "crunchyroll.com":"Crunchyroll","spotify.com":"Spotify","deezer.com":"Deezer","tidal.com":"TIDAL","mubi.com":"MUBI","telecineplay.com.br":"Telecine"})[host]||host;}
+// auto: "Download whole playlist". Each page of videos is queued as soon as it is read, into a folder named
+// after the playlist, numbered in playlist order. Videos already downloaded (download history) are skipped.
+async function readPlaylist(tab,raw,auto=null){
   const url=R.youtubePlaylist(raw);
   if(!url)throw Error("Use a YouTube playlist address that contains list=.");
   let s=playlists.get(tab);
-  if(s?.phase==="reading" && s.url===url)return playlistHead(s);
+  if(auto&&s?.url===url&&s.phase==="complete"){
+    s.auto={...auto,queued:0,saved:0,unavailable:0,batch:null};
+    await queueAuto(s,s.items);await storePlaylist(s);return playlistHead(s);
+  }
+  if(s?.phase==="reading" && s.url===url){
+    if(auto&&!s.auto){s.auto={...auto,queued:0,saved:0,unavailable:0,batch:null};await queueAuto(s,s.items);await storePlaylist(s);}
+    return playlistHead(s);
+  }
   readers.get(tab)?.abort();
   if(!s || s.url!==url || s.phase==="complete")s={tab,url,title:tr("YouTube playlist"),items:[],skipped:0,duplicates:0,next:1,rev:0};
+  if(auto){s.auto={...auto,queued:0,saved:0,unavailable:0,batch:null};await queueAuto(s,s.items);}
   s.phase="reading";s.error="";playlists.set(tab,s);
   const controller=new AbortController();readers.set(tab,controller);await storePlaylist(s);
   const seen=new Set(s.items.map(x=>x.videoId));
@@ -587,12 +629,14 @@ async function readPlaylist(tab,raw){
         const next=page.next;
         if(next!==null && (!Number.isSafeInteger(next)||next<=s.next))throw Error("The playlist did not advance to the next page.");
         s.title=page.title;
+        const fresh=[];
         for(const item of page.items){
           if(!item.available){s.skipped++;continue;}
           if(seen.has(item.videoId)){s.duplicates++;continue;}
-          seen.add(item.videoId);s.items.push(item);
+          seen.add(item.videoId);s.items.push(item);fresh.push(item);
         }
         s.next=next;
+        if(s.auto)await queueAuto(s,fresh,!next);
         if(next && new URL(s.url).searchParams.get("list").startsWith("RD")){
           s.phase="paused";s.error="Dynamic mix. Continue reading to fetch more videos.";return;
         }
@@ -602,11 +646,35 @@ async function readPlaylist(tab,raw){
     }catch(e){
       if(readers.get(tab)!==controller)return;
       s.phase=controller.signal.aborted?"paused":"failed";s.error=controller.signal.aborted?"":e.message;
+      if(!controller.signal.aborted)void HubLog.add({app:APP,msg:"Playlist could not be read: "+e.message,where:s.url});
     }finally{
+      if(s.auto?.batch&&batches.has(s.auto.batch)&&s.phase!=="reading"){const b=batches.get(s.auto.batch);b.reading=false;await batchStore(b);if(![...jobs.values()].some(x=>x.batch===b.id&&busy.includes(x.phase)))await batchFinished({batch:b.id,phase:"none"});}
       if(readers.get(tab)===controller){readers.delete(tab);await storePlaylist(s);}
     }
   }
   void pages().catch(()=>{});return playlistHead(s);
+}
+function playlistRows(tabId,s,items){
+  return items.map(v=>{
+    const url="https://www.youtube.com/watch?v="+v.videoId;
+    return {id:"pl/"+tabId+"/"+s.url.split("list=")[1]+"/"+v.videoId,tab:tabId,page:s.url,referer:s.url,site:"youtube.com",
+      sources:[{url,kind:"post"}],hint:{title:v.title,duration:v.duration},order:v.number,status:"found",visible:false,share:url,docs:[]};
+  });
+}
+async function queueAuto(s,items,last=false){
+  const a=s.auto;if(!a)return;
+  if(!a.batch){
+    const id=s.url+"#"+Date.now();a.batch=id;
+    const b={id,title:s.title,folder:a.folder?s.title:"",done:0,failed:0,cancelled:0,reading:true};
+    batches.set(id,b);await batchStore(b);
+  }
+  const b=batches.get(a.batch);if(b){b.title=s.title;if(a.folder)b.folder=s.title;b.reading=!last&&s.phase!=="complete";}
+  const wanted=items.filter(v=>{if(savedKeys.has(F.identity("https://www.youtube.com/watch?v="+v.videoId))){a.saved++;return false;}return true;});
+  if(wanted.length){
+    const out=await enqueue(playlistRows(s.tab,s,wanted),a.options||null,{id:a.batch,numbered:a.numbered!==false,folder:a.folder?s.title:""});
+    a.queued+=out.added.length;a.unavailable+=out.skipped.length;
+  }
+  if(b)await batchStore(b);
 }
 async function queuePlaylist(tab,m){
   const s=playlists.get(tab.id);
@@ -614,12 +682,7 @@ async function queuePlaylist(tab,m){
   if(m.all && s.phase!=="complete")throw Error("The playlist is still being read.");
   const ids=new Set(Array.isArray(m.ids)?m.ids:[]);
   const items=s.items.filter(v=>m.all||ids.has(v.videoId));
-  const list=items.map(v=>{
-    const url="https://www.youtube.com/watch?v="+v.videoId;
-    return {id:"pl/"+tab.id+"/"+s.url.split("list=")[1]+"/"+v.videoId,tab:tab.id,page:s.url,referer:s.url,site:"youtube.com",
-      sources:[{url,kind:"post"}],hint:{title:v.title,duration:v.duration},order:v.number,status:"found",visible:false,share:url,docs:[]};
-  });
-  return enqueue(list,m.options||null,{id:s.url,numbered:m.numbered!==false});
+  return enqueue(playlistRows(tab.id,s,items),m.options||null,{id:s.url,numbered:m.numbered!==false,folder:m.folder===true?s.title:""});
 }
 async function showInTab(tab,request,target={frameId:0}){
   let answer=await tell(tab.id,request,target);
@@ -861,11 +924,20 @@ async function handle(m,s){
     if(!opened?.opened)throw Error("No video identified in this tab.");return {};
   }
   if(m.op==="playlistRead" && ui)return readPlaylist(tabId,m.url);
+  if(m.op==="playlistCancel" && trusted){
+    const p=playlists.get(tabId);readers.get(tabId)?.abort();
+    const batch=p?.auto?.batch;let cancelled=0;
+    if(batch)for(const j of [...jobs.values()])if(j.batch===batch&&busy.includes(j.phase)){await cancelJob(j);cancelled++;}
+    if(batch){batches.delete(batch);await session.remove("batch/"+batch);}
+    if(p){p.auto=null;await storePlaylist(p);}
+    return {cancelled};
+  }
+  if(m.op==="playlistAuto" && trusted)return readPlaylist(tabId,m.url||tab.url,{numbered:m.numbered!==false,folder:m.folder!==false,options:m.options||null});
   if(m.op==="playlistState" && ui){const p=playlists.get(tabId);return p?{...playlistHead(p),items:p.items}:null;}
   if(m.op==="playlistStop" && ui){readers.get(tabId)?.abort();return {};}
   if(m.op==="playlistQueue" && ui)return queuePlaylist(tab,m);
   if(m.op==="snapshot" && trusted){
-    return {page,playlistUrl:R.youtubePlaylist(tab.url),playlist:playlistHead(playlists.get(tabId)),site:R.hostOf(page),blocked:paused(page),meeting:R.meeting(page),prefs:preferences,focus:focus.get(tabId),
+    return {page,drm:R.drm(page)?serviceName(R.drm(page)):"",playlistUrl:R.youtubePlaylist(tab.url),playlist:playlistHead(playlists.get(tabId)),site:R.hostOf(page),blocked:paused(page),meeting:R.meeting(page),prefs:preferences,focus:focus.get(tabId),
       rows:paused(page)?[]:[...rows.values()].filter(r=>r.tab===tabId && r.page===page && r.status!=="excluded").map(card),
       jobs:[...jobs.values()].sort((a,b)=>b.created-a.created).map(jobView)};
   }
@@ -922,7 +994,7 @@ async function handle(m,s){
   throw Error("Unknown command.");
 }
 const known=["hello","register","snapshot","start","verify","hide","reveal","openFile","cancel","settings","openManager","inlineInfo","inlineDefault","jobs","toolbarInline",
-  "playlistRead","playlistState","playlistStop","playlistQueue","rescanPage","leave","suppress","addLink","playhead","tools","preview","thumb","captureCopy",
+  "playlistRead","playlistState","playlistStop","playlistQueue","playlistAuto","playlistCancel","rescanPage","leave","suppress","addLink","playhead","tools","preview","thumb","captureCopy",
   "history","historyClear","folder","pasteLink","shortcuts","pageIdentity","diagnose"];
 chrome.runtime.onMessage.addListener((m,s,respond)=>{
   if(s.id!==chrome.runtime.id || !known.includes(m?.op))return;

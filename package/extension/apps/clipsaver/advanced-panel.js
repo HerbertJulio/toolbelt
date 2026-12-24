@@ -35,7 +35,8 @@
     $("#pl-count").textContent=matches.length+(matches.length===1?" result":" results");
     $("#pl-queue").textContent=picked.size?"Download selected ("+picked.size+")":"Download selected";
     $("#pl-queue").disabled=queueing||!picked.size;
-    $("#pl-all").disabled=queueing||catalogue?.phase!=="complete"||!catalogue?.items.length;
+    // The whole list can start before it is read: videos are queued page by page as they arrive.
+    $("#pl-all").disabled=queueing||!R.youtubePlaylist(url.value);
   }
   function draw(){
     const p=catalogue;
@@ -89,6 +90,15 @@
       if(out.added.length){changeView("downloads");await load();}
     }finally{queueing=false;selection();}
   }
-  $("#pl-queue").onclick=()=>action(()=>queue(false));$("#pl-all").onclick=()=>action(()=>queue(true));
+  async function queueAll(){
+    if(queueing)return;
+    queueing=true;selection();
+    try{
+      await msg("playlistAuto",{url:url.value,numbered:$("#pl-number").checked});
+      note("Downloading the playlist. Videos are queued as the list is read, into a folder named after the playlist.");
+      revKey="";changeView("downloads");await load();
+    }finally{queueing=false;selection();}
+  }
+  $("#pl-queue").onclick=()=>action(()=>queue(false));$("#pl-all").onclick=()=>action(queueAll);
   globalThis.ClipSaverPanel={appearance,playlist};
 })();

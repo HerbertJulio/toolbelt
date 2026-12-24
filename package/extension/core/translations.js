@@ -88,5 +88,37 @@ HubI18n.add("pt", {
   "The new package has no bridge.": "O pacote novo veio sem a ponte.",
   "Could not swap the files ({reason}). The previous version was kept.": "Não consegui trocar os arquivos ({reason}). A versão anterior foi mantida.",
   "Another update is in progress.": "Outra atualização está em andamento.",
-  "The downloaded package does not match the published checksum. Nothing was changed.": "O pacote baixado não confere com a soma de verificação publicada. Nada foi alterado."
+  "The downloaded package does not match the published checksum. Nothing was changed.": "O pacote baixado não confere com a soma de verificação publicada. Nada foi alterado.",
+
+  // ---------- New versions ----------
+  "Install now": "Instalar agora",
+  "Toolbelt {version} is available": "Toolbelt {version} disponível",
+  "A new version of Toolbelt is ready to install.": "Uma versão nova do Toolbelt está pronta para instalar.",
+  "Toolbelt updated to {version}": "Toolbelt atualizado para a versão {version}",
+  "Open Toolbelt to see what changed.": "Abra o Toolbelt para ver o que mudou.",
+  "Downloading the new version…": "Baixando a versão nova…",
+  "Toolbelt was updated to {v}.": "O Toolbelt foi atualizado para a versão {v}.",
+  "What's new:": "Novidades:",
+  "OK": "OK",
+  "Version {v} is available.": "A versão {v} está disponível.",
+  "Automatic updates are off.": "A atualização automática está desligada.",
+  "Updates are not arriving.": "As atualizações não estão chegando.",
+  "How to fix": "Como resolver",
+  "Update check failed: {error}": "Falha ao procurar atualização: {error}",
+
+  // ---------- Help: problem report ----------
+  "Help": "Ajuda",
+  "Something went wrong?": "Algo deu errado?",
+  "Toolbelt keeps a list of the problems it ran into, only on this computer. Save the report and send it to whoever gave you Toolbelt. It has no passwords, cookies or page contents, and addresses keep only the site.":
+    "O Toolbelt guarda uma lista dos problemas que encontrou, só neste computador. Salve o relatório e mande para quem passou o Toolbelt para você. Ele não tem senhas, cookies nem o conteúdo das páginas, e os endereços ficam só com o site.",
+  "Save problem report": "Salvar relatório de problemas",
+  "Copy report": "Copiar relatório",
+  "Report on GitHub": "Avisar no GitHub",
+  "Clear list": "Limpar lista",
+  "No problems recorded.": "Nenhum problema registrado.",
+  "1 problem recorded.": "1 problema registrado.",
+  "{n} problems recorded.": "{n} problemas registrados.",
+  "Report saved to your Downloads folder. Send that file.": "Relatório salvo na pasta Downloads. Mande esse arquivo.",
+  "Report copied. Paste it in a message.": "Relatório copiado. Cole numa mensagem.",
+  "List cleared.": "Lista limpa."
 });

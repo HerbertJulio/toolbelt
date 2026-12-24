@@ -519,5 +519,30 @@ HubI18n.add("pt", {
   "Empty diagnostic report.": "Relatório de diagnóstico vazio.",
   "The bridge is missing updater.py. Run INSTALL.cmd from the package.": "Falta o arquivo updater.py da ponte. Rode o INSTALL.cmd do pacote.",
   "Unknown operation.": "Operação desconhecida.",
-  "The site took too long to respond.": "O site demorou demais para responder."
+  "The site took too long to respond.": "O site demorou demais para responder.",
+
+  // ---------- Whole playlist, DRM services ----------
+  "Choose videos": "Escolher vídeos",
+  "Download whole playlist": "Baixar a playlist inteira",
+  "Stop": "Parar",
+  "Reading the list…": "Lendo a lista…",
+  "{n} videos": "{n} vídeos",
+  "{n} already downloaded": "{n} já baixados",
+  "Every video, in order, into its own folder": "Todos os vídeos, em ordem, numa pasta própria",
+  "Format: {mode}": "Formato: {mode}",
+  "Format: {mode}, up to {n}p": "Formato: {mode}, até {n}p",
+  "Format: {mode}, best quality": "Formato: {mode}, melhor qualidade",
+  "Queuing videos…": "Colocando os vídeos na fila…",
+  "Download again (skips saved)": "Baixar de novo (pula os já salvos)",
+  "Downloading the playlist. Videos are queued as the list is read; you can close this window.": "Baixando a playlist. Os vídeos entram na fila conforme a lista é lida; pode fechar esta janela.",
+  "Downloading the playlist. Videos are queued as the list is read, into a folder named after the playlist.": "Baixando a playlist. Os vídeos entram na fila conforme a lista é lida, numa pasta com o nome da playlist.",
+  "{n} downloads cancelled.": "{n} downloads cancelados.",
+  "Playlist downloaded": "Playlist baixada",
+  "{done} saved": "{done} salvos",
+  "{done} saved · {failed} failed": "{done} salvos · {failed} com erro",
+  "Folder: {folder}": "Pasta: {folder}",
+  "playlist": "playlist",
+  "{service} protects its videos": "O {service} protege os vídeos",
+  "{service} locks its videos with DRM, so no program can save them. Use the download button in the {service} app to watch offline.":
+    "O {service} tranca os vídeos com DRM, então nenhum programa consegue salvá-los. Use o botão de download do app do {service} para assistir sem internet."
 });

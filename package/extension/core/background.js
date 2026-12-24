@@ -1,7 +1,8 @@
 "use strict";
 // Toolbelt service worker. Enables and disables apps, registers each app's page scripts,
 // serves the toolbar popup and runs the automatic updates. Apps run inside this same worker.
-importScripts("/core/apps.js", "/core/i18n.js", "/core/translations.js");
+// The problem log goes first, so it also records errors in the files loaded after it.
+importScripts("/core/log.js", "/core/apps.js", "/core/i18n.js", "/core/translations.js");
 for (const app of HUB_APPS) if (app.translations) { try { importScripts("/" + app.translations); } catch (e) { console.error("Toolbelt: translations of " + app.id, e); } }
 
 globalThis.Hub = (() => {
@@ -123,21 +124,67 @@ globalThis.Hub = (() => {
   }
 
   // ---------- Automatic updates (the bridge downloads, verifies the signature and swaps the files) ----------
-  async function checkUpdate(force = false) {
-    await ready;
-    if (!force && !prefs.autoUpdate) return update;
-    let r;
-    try { r = {...await callBridge({op:"hub.update", force, apply:true, every:prefs.updateEvery}), error:""}; }
-    catch (e) {
-      // A bridge from an older version has no "hub.update": only the new installer fixes that.
-      const error = e.message === "Unknown operation." ?"The local bridge is outdated. Run INSTALL.cmd from the new package once." : e.message;
-      r = {...(update || {}), error, checkedAt:Date.now()};
-    }
-    update = r;
-    await local.set({"hub/update":r});
-    if (r.state === "updated") void reloadIfNeeded(true);
-    return r;
+  // With automatic updates off, Toolbelt still looks for new versions and tells the user; it installs only
+  // when asked (install = true, from "Install now").
+  let checking = null;
+  function checkUpdate(force = false, install = null) {
+    if (checking) return checking;
+    checking = (async () => {
+      await ready;
+      const apply = install === null ? prefs.autoUpdate : install;
+      let r;
+      try { r = {...await callBridge({op:"hub.update", force, apply, every:prefs.updateEvery}), error:"", okAt:Date.now()}; }
+      catch (e) {
+        // A bridge from an older version has no "hub.update": only the new installer fixes that.
+        const error = e.message === "Unknown operation." ? "The local bridge is outdated. Run INSTALL.cmd from the new package once." : e.message;
+        r = {...(update || {}), error, checkedAt:Date.now()};
+        void HubLog.add({app:"core", msg:"Update check failed: " + error});
+      }
+      if (r.skipped) r = {...(update || {}), ...r, error:""};
+      update = r;
+      await local.set({"hub/update":r});
+      if (r.state === "updated") void reloadIfNeeded(true);
+      if (r.state === "available" && !r.skipped) void announceAvailable(r);
+      return r;
+    })().finally(() => { checking = null; });
+    return checking;
   }
+
+  // ---------- Telling the user about versions ----------
+  const NOTE_ICON = "/icon-128.png";
+  function notice(id, title, message, buttons = []) {
+    if (!chrome.notifications) return Promise.resolve();
+    return chrome.notifications.create(id, {type:"basic", iconUrl:NOTE_ICON, title, message:String(message || "").slice(0, 300), priority:0,
+      buttons:buttons.map(t => ({title:t}))}).catch(() => {});
+  }
+  async function announceAvailable(r) {
+    const {"hub/announced": announced} = await local.get("hub/announced");
+    if (announced === r.available) return;
+    await local.set({"hub/announced":r.available});
+    await notice("hub/available", HubI18n.t("Toolbelt {version} is available", {version:r.available}),
+      r.notes || HubI18n.t("A new version of Toolbelt is ready to install."), [HubI18n.t("Install now")]);
+  }
+  // After a new version goes live: a notification once, and a "What's new" line in the popup until it is read.
+  async function announceUpdated(previous) {
+    await ready;
+    const version = chrome.runtime.getManifest().version;
+    if (!previous || previous === version) return;
+    let notes = update?.available === version ? update.notes || "" : "";
+    // The reload can come before the check that installed the version stored its result: the updater keeps it.
+    if (!notes) {
+      try { const r = await callBridge({op:"hub.update", force:false, apply:false, every:prefs.updateEvery}); if (r?.available === version) notes = r.notes || ""; } catch {}
+    }
+    await local.set({"hub/whatsNew":{version, previous, notes, at:Date.now()}});
+    await notice("hub/updated", HubI18n.t("Toolbelt updated to {version}", {version}), notes || HubI18n.t("Open Toolbelt to see what changed."));
+  }
+  chrome.notifications?.onButtonClicked.addListener((id, button) => {
+    if (id === "hub/available" && button === 0) { chrome.notifications.clear(id); void checkUpdate(true, true); }
+  });
+  chrome.notifications?.onClicked.addListener(id => {
+    if (id !== "hub/available" && id !== "hub/updated") return;
+    chrome.notifications.clear(id);
+    void chrome.action.openPopup?.().catch(() => {});
+  });
 
   // The alarm follows the chosen interval; changing the interval starts a new period from now.
   async function scheduleChecks(restart = false) {
@@ -147,12 +194,42 @@ globalThis.Hub = (() => {
     await chrome.alarms.create("hub-update-check", {delayInMinutes:restart ? prefs.updateEvery : 3, periodInMinutes:prefs.updateEvery});
   }
 
+  // ---------- Problem report (Manage apps > Help) ----------
+  // Plain text the user saves or copies and sends. Built only when asked; it never leaves the computer by itself.
+  async function report() {
+    await ready;
+    const version = chrome.runtime.getManifest().version, log = await HubLog.read();
+    const bridge = await Promise.race([callBridge({op:"tools"}).catch(e => ({error:e.message})), new Promise(r => setTimeout(() => r({error:"no answer in 8 s"}), 8000))]);
+    const time = t => new Date(t).toISOString().replace("T", " ").slice(0, 19);
+    const ua = navigator.userAgentData;
+    const brands = ua?.brands?.filter(b => !/not.?a.?brand/i.test(b.brand)).map(b => b.brand + " " + b.version).join(", ");
+    const lines = [
+      "Toolbelt problem report", "Created: " + time(Date.now()) + " (UTC)", "",
+      "Toolbelt: " + version, "Browser: " + (brands || navigator.userAgent), "System: " + (ua?.platform || navigator.platform || "?"),
+      "Interface language: " + HubI18n.language + " (browser: " + navigator.language + ")",
+      "Apps on: " + HUB_APPS.filter(a => enabled[a.id]).map(a => a.id + " " + a.version).join(", "),
+      "Apps off: " + (HUB_APPS.filter(a => !enabled[a.id]).map(a => a.id).join(", ") || "none"),
+      "Updates: " + (prefs.autoUpdate ? "automatic" : "manual") + ", every " + prefs.updateEvery + " min",
+      "Last check: " + (update?.checkedAt ? time(update.checkedAt) : "never") + (update?.error ? " - error: " + update.error : update?.state ? " - " + update.state + " " + (update.available || "") : ""),
+      "Local bridge: " + (bridge.error ? "error: " + bridge.error : "bridge " + bridge.bridge + ", yt-dlp " + bridge.version + ", FFmpeg " + (bridge.ffmpeg ? "ok" : "missing") +
+        ", Deno " + (bridge.js ? "ok" : "missing") + (bridge.custom ? ", custom download folder" : "")),
+      "", "Problems recorded (" + log.length + ", newest last):"];
+    if (!log.length) lines.push("  none");
+    for (const e of log) {
+      lines.push("- " + time(e.t) + " [" + e.app + "] " + e.level + (e.n > 1 ? " x" + e.n : "") + ": " + e.msg + (e.where && e.where !== "service worker" ? " (" + e.where + ")" : ""));
+      if (e.stack) lines.push("    " + e.stack.split("\n").slice(0, 4).map(s => s.trim()).join("\n    "));
+    }
+    return {text:lines.map(l => HubLog.scrub(l)).join("\n") + "\n", count:log.length};
+  }
+
   // ---------- Toolbar popup ----------
   async function state() {
     await ready;
     const version = chrome.runtime.getManifest().version;
     const disk = await diskVersion().catch(() => version);
-    return {version, pending:disk && disk !== version ? disk : "", prefs, update,
+    const {"hub/whatsNew": whatsNew = null} = await local.get("hub/whatsNew");
+    return {version, pending:disk && disk !== version ? disk : "", prefs, update, whatsNew:whatsNew?.version === version ? whatsNew : null,
+      problems:(await HubLog.read()).length,
       apps:HUB_APPS.map(a => ({id:a.id, name:a.name, description:a.description, version:a.version, icon:a.icon,
         popup:a.popup || "", panel:a.panel || "", enabled:!!enabled[a.id]}))};
   }
@@ -162,7 +239,7 @@ globalThis.Hub = (() => {
     prefs = cleanPrefs({...prefs, ...value});
     await local.set({"hub/prefs":prefs});
     if (prefs.updateEvery !== before.updateEvery) await scheduleChecks(true);
-    if (prefs.autoUpdate && !before.autoUpdate) void checkUpdate();
+    if (prefs.autoUpdate && !before.autoUpdate) void checkUpdate(true);
     return prefs;
   }
   function openPanel(id, windowId) {
@@ -182,7 +259,11 @@ globalThis.Hub = (() => {
     else if (m.op === "hub.state") action = state();
     else if (m.op === "hub.setEnabled") action = setEnabled(m.id, m.enabled === true).then(state);
     else if (m.op === "hub.prefs") action = savePrefs(m.value || {});
-    else if (m.op === "hub.checkUpdate") action = checkUpdate(true);
+    else if (m.op === "hub.checkUpdate") action = checkUpdate(true, m.install === true ? true : null);
+    else if (m.op === "hub.log") action = HubLog.write([HubLog.entry(m.entry)]).then(() => ({}));
+    else if (m.op === "hub.report") action = report();
+    else if (m.op === "hub.logClear") action = HubLog.clear().then(() => ({}));
+    else if (m.op === "hub.whatsNewSeen") action = local.remove("hub/whatsNew").then(() => ({}));
     else if (m.op === "hub.reload") action = ready.then(() => { setTimeout(() => chrome.runtime.reload(), 150); return {}; });
     else { respond({ok:false, error:"Unknown command."}); return; }
     action.then(data => respond({ok:true, data}), e => respond({ok:false, error:e.message}));
@@ -190,6 +271,7 @@ globalThis.Hub = (() => {
   });
 
   chrome.runtime.onInstalled.addListener(details => {
+    if (details.reason === "update") void announceUpdated(details.previousVersion).catch(() => {});
     void ready.then(async () => {
       await new Promise(r => chrome.contextMenus.removeAll(() => { void chrome.runtime.lastError; r(); }));
       await syncScripts().catch(e => console.error("Toolbelt: page scripts", e));

@@ -23,6 +23,8 @@ function icon(name,size=16,width=2){
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 // Text from sites or the user (titles, file names, site names): never translated.
 function verbatim(tag,text){const e=el(tag,null,text);e.translate=false;return e;}
+// Text with a service name in it, translated here (the name itself stays as it is).
+function verbatimFill(tag,text,service){const e=el(tag,null,HubI18n.t(text,{service}));e.translate=false;return e;}
 // Separate text nodes joined by " · ", so each part is translated on its own.
 const dots=list=>list.filter(Boolean).flatMap((x,i)=>i?[" · ",x]:[x]);
 function btn(cls,label,fn,iconName,title){
@@ -104,7 +106,7 @@ function drawVideos(){
   }
   const rows=[...seen.values()];
   const jobsKey=(snap?.jobs||[]).map(j=>j.media+j.phase+(j.phase==="running"?Math.round(j.percent||0):"")).join();
-  const key=JSON.stringify([rows.map(r=>[r.id,r.status,r.best,r.saved,titleOf(r),poster(r)]),jobsKey,showAll,snap?.blocked,snap?.meeting]);
+  const key=JSON.stringify([rows.map(r=>[r.id,r.status,r.best,r.saved,titleOf(r),poster(r)]),jobsKey,showAll,snap?.blocked,snap?.meeting,snap?.drm]);
   if(key===videoKey)return;videoKey=key;
   const list=$("#videos"), empty=$("#empty"), shown=showAll?rows:rows.slice(0,4);
   list.replaceChildren(...shown.map(videoItem));
@@ -114,12 +116,41 @@ function drawVideos(){
   empty.replaceChildren();empty.hidden=rows.length>0;
   if(rows.length)return;
   if(!snap||!snap.page){empty.append(el("strong",null,"Open a page with a video"),el("span",null,"YouTube, Instagram, TikTok, Facebook, LinkedIn, X and thousands of other sites. Or paste a link below."));}
+  else if(snap.drm){empty.append(verbatimFill("strong","{service} protects its videos",snap.drm),verbatimFill("span","{service} locks its videos with DRM, so no program can save them. Use the download button in the {service} app to watch offline.",snap.drm));}
   else if(snap.meeting){empty.append(el("strong",null,"Video calls are left out"),el("span",null,"ClipSaver stays out of online meetings."));}
   else if(snap.blocked&&snap.prefs.hiddenSites.includes(snap.site)){
     empty.append(el("strong",null,"Paused on "+snap.site),el("span",null,"Buttons don't appear on this site."),btn("chip","Resume on this site",toggleSite));
   }else if(snap.blocked){empty.append(el("strong",null,"No access to this page"),el("span",null,"Chrome doesn't allow extensions on this page."));}
   else empty.append(el("strong",null,"No videos found yet"),el("span",null,"Play the video or scroll down to it. The green button appears right on the player."));
 }
+
+// ---------- Playlist: one click downloads the whole list ----------
+const MODE_NAME={full:"Video",audio:"MP3",mute:"No audio"};
+function drawPlaylist(){
+  const box=$("#playlist"), url=snap?.playlistUrl;
+  box.hidden=!url||snap.blocked;if(box.hidden)return;
+  const head=snap.playlist&&snap.playlist.url===url?snap.playlist:null, a=head?.auto, reading=head?.phase==="reading";
+  $("#pl-title").textContent=head?.title||"YouTube playlist";$("#pl-title").translate=!head?.title;
+  const line=$("#pl-line");line.className="";
+  const mode=MODE_NAME[snap.prefs.mode]||"Video";
+  const format="Format: "+mode+(snap.prefs.mode==="audio"?"":snap.prefs.limit?", up to "+snap.prefs.limit+"p":", best quality");
+  if(a){
+    line.replaceChildren(...dots([reading?"Reading the list…":"",head.available+" videos",a.queued+" queued",a.saved?a.saved+" already downloaded":"",a.unavailable+head.skipped?(a.unavailable+head.skipped)+" unavailable":"",head.phase==="failed"?head.error:""]));
+    if(head.phase==="failed")line.className="bad";
+  }else if(head?.phase==="complete")line.replaceChildren(...dots([head.available+" videos",format]));
+  else line.replaceChildren(...dots(["Every video, in order, into its own folder",format]));
+  const go=$("#pl-go");go.disabled=reading&&!!a;
+  go.lastChild.textContent=reading&&a?"Queuing videos…":a?"Download again (skips saved)":"Download whole playlist";
+  $("#pl-cancel").hidden=!a||!(reading||snap.jobs.some(j=>ACTIVE.includes(j.phase)&&j.batch===a.batch));
+}
+$("#pl-go").onclick=()=>Promise.resolve().then(async()=>{
+  $("#pl-go").disabled=true;
+  const head=await msg("playlistAuto",{url:snap.playlistUrl});
+  note("Downloading the playlist. Videos are queued as the list is read; you can close this window.","good");
+  snap.playlist=head;drawPlaylist();await refresh();
+}).catch(e=>{failure(e);$("#pl-go").disabled=false;});
+$("#pl-cancel").onclick=()=>msg("playlistCancel",{url:snap.playlistUrl}).then(out=>{note(out.cancelled+" downloads cancelled.","good");return refresh();}).catch(failure);
+$("#pl-choose").onclick=()=>openPanel("playlist").catch(failure);
 
 // ---------- Downloads ----------
 function speedLine(j){
@@ -183,7 +214,7 @@ async function refresh(){
   catch{snap={rows:[],jobs:await msg("jobs").catch(()=>[]),prefs:snap?.prefs||R.prefs(),page:"",site:"",blocked:true};}
   history=await msg("history",{limit:8}).catch(()=>history);
   $("#site").textContent=snap.site||"This tab";$("#site").translate=!snap.site;
-  drawVideos();drawJobs();drawDefaults();
+  drawPlaylist();drawVideos();drawJobs();drawDefaults();
 }
 function schedule(){if(!timer)timer=setTimeout(()=>{timer=null;refresh().catch(failure);},150);}
 
@@ -204,11 +235,11 @@ $("#paste").onsubmit=e=>{
   e.preventDefault();const input=$("#link"), go=$("#paste-go"), url=input.value.trim();
   if(!url){input.focus();return;}
   go.disabled=true;
-  msg("pasteLink",{url}).then(out=>{input.value="";note("Queued: "+(out.choice||"pasted link")+". Follow it below.","good");return refresh();})
+  msg("pasteLink",{url}).then(out=>{input.value="";note(out.playlist?"Downloading the playlist. Videos are queued as the list is read; you can close this window.":"Queued: "+(out.choice||"pasted link")+". Follow it below.","good");return refresh();})
     .catch(failure).finally(()=>{go.disabled=false;});
 };
 chrome.storage.onChanged.addListener((changes,area)=>{
-  if(area==="session"&&Object.keys(changes).some(k=>k.startsWith("download/")||k.startsWith("media/"))||area==="local"&&(changes.history||changes.preferences))schedule();
+  if(area==="session"&&Object.keys(changes).some(k=>k.startsWith("download/")||k.startsWith("media/")||k.startsWith("playlist/"))||area==="local"&&(changes.history||changes.preferences))schedule();
 });
 
 async function tip(){

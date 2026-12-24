@@ -745,6 +745,10 @@ def download(req, report, control=None):
     if not ffmpeg:
         raise Problem("FFmpeg not found. Install it or put ffmpeg.exe and ffprobe.exe in the tools folder.")
     dest = destination()
+    # Playlists go into a folder named after the playlist, inside the download folder.
+    sub = req.get("subfolder")
+    if isinstance(sub, str) and sub.strip():
+        dest = dest / clean_name(sub, 80)
     dest.mkdir(exist_ok=True, parents=True)
     with common_args(req) as (args, url), tempfile.TemporaryDirectory(prefix=".yt-local-", dir=dest) as tmp:
         work = Path(tmp)

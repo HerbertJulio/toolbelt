@@ -258,11 +258,10 @@ function Test-InsidePrograms([string]$Path) {
 function Resolve-Target {
     if ($Destination) {
         $script:Root = [IO.Path]::GetFullPath($Destination).TrimEnd('\')
-    } elseif (Test-Path -LiteralPath (Join-Path $DefaultRoot 'install.json')) {
-        $script:Root = $DefaultRoot
     } else {
-        # An earlier version loaded from a folder under Programs: upgrade it in place,
-        # so the browser keeps the extension without loading it again by hand.
+        # The folder the browser really loads wins, even when another install exists: updating a folder
+        # the browser does not load would leave the old version running and ask for the extension to be
+        # loaded again by hand. An earlier version under Programs is upgraded in place.
         $script:Root = $DefaultRoot
         foreach ($browser in (Find-Browsers)) {
             foreach ($state in (Get-ExtensionState $browser.Data)) {
