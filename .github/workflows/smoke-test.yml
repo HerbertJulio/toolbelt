@@ -23,7 +23,8 @@ concurrency:
 
 jobs:
   smoke:
-    runs-on: ubuntu-latest
+    # Pinned: the pinned Playwright ships Chromium builds for this Ubuntu release, not for newer ones.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       PLAYWRIGHT_VERSION: "1.57.0"
