@@ -71,13 +71,42 @@ function moreTile(count) {
   b.addEventListener("click", () => show("manage"));
   li.append(b); return li;
 }
+const newer = (a, b) => { const x = String(a || "").split(".").map(Number), y = String(b || "").split(".").map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false; };
+const available = () => state.update?.state === "available" && newer(state.update.available, state.version) ? state.update.available : "";
+// Updates that keep failing (no bridge, old bridge, no internet for days) are shown instead of failing in silence.
+const updatesBroken = () => { const u = state.update || {}; return !!u.error && (!u.okAt || Date.now() - u.okAt > 36 * 3600e3); };
+const INSTALL_HELP = "https://github.com/HerbertJulio/toolbelt#install";
+function noticeButton(label, fn) { const b = el("button", null, label); b.type = "button"; b.addEventListener("click", () => Promise.resolve().then(fn).catch(fail)); return b; }
+async function installNow() {
+  note("Downloading the new version…");
+  const r = await ask("checkUpdate", {install:true});
+  state = await ask("state");
+  if (r.error) note(r.error, true); else if (state.pending) note("Version " + state.pending + " downloaded and verified."); else note("You have the latest version.");
+  draw();
+}
 function drawNotice() {
-  const n = $("#notice"); n.replaceChildren();
-  if (!state.pending) { n.hidden = true; return; }
-  const line = el("span"); line.append(el("b", null, "Version " + state.pending + " is ready."), " It goes live on its own when no download is running.");
-  const now = el("button", null, "Use it now"); now.type = "button";
-  now.addEventListener("click", () => ask("reload").then(() => window.close(), fail));
-  n.append(line, now); n.hidden = false;
+  const n = $("#notice"); n.replaceChildren(); n.className = "notice";
+  const line = el("span");
+  if (state.pending) {
+    line.append(el("b", null, "Version " + state.pending + " is ready."), " It goes live on its own when no download is running.");
+    n.append(line, noticeButton("Use it now", () => ask("reload").then(() => window.close())));
+  } else if (state.whatsNew) {
+    const w = state.whatsNew, notes = el("span", null, w.notes || "");
+    notes.translate = false; // release notes are published in English
+    line.append(el("b", null, "Toolbelt was updated to " + w.version + "."), w.notes ? " What's new: " : " ", notes);
+    n.append(line, noticeButton("OK", async () => { await ask("whatsNewSeen"); state.whatsNew = null; draw(); }));
+  } else if (available()) {
+    line.append(el("b", null, "Version " + available() + " is available."), " Automatic updates are off.");
+    n.append(line, noticeButton("Install now", installNow));
+  } else if (updatesBroken()) {
+    n.classList.add("warn");
+    const why = el("span", null, " " + state.update.error);
+    line.append(el("b", null, "Updates are not arriving."), why);
+    n.append(line, noticeButton("How to fix", () => chrome.tabs.create({url:INSTALL_HELP})));
+  } else { n.hidden = true; return; }
+  n.hidden = false;
 }
 function drawGrid() {
   const on = state.apps.filter(a => a.enabled), off = state.apps.length - on.length;
@@ -112,6 +141,7 @@ function drawUpdates() {
   $("#auto-update").checked = state.prefs.autoUpdate; $("#open-last").checked = state.prefs.openLast;
   s.className = "status"; s.replaceChildren();
   if (state.pending) s.append(el("b", null, "Version " + state.pending + " downloaded."), " It goes live on its own when no download is running.");
+  else if (available()) s.append(el("b", null, "Version " + available() + " is available."), " Checked " + ago(u.checkedAt) + ".");
   else if (u.error) { s.classList.add("bad"); s.textContent = "Could not check for updates: " + u.error; }
   else if (u.state === "updated" && u.available === v) s.append(el("b", null, "Updated to version " + v + "."), " Checked " + ago(u.checkedAt) + ".");
   else if (u.checkedAt) s.append(el("b", null, "Up to date."), " Version " + v + ", checked " + ago(u.checkedAt) + ".");
@@ -123,6 +153,8 @@ function drawUpdates() {
     $("#release-notes").replaceChildren(el("b", null, "What's new in " + u.available + ":"), text);
   }
   $("#restart").hidden = !state.pending;
+  $("#install-now").hidden = !!state.pending || !available();
+  drawReport();
   $("#update-every").value = String(state.prefs.updateEvery); $("#update-every").disabled = !state.prefs.autoUpdate;
   $("#language").value = state.prefs.language;
 }
@@ -180,6 +212,37 @@ $("#check-now").addEventListener("click", async () => {
   finally { b.disabled = false; b.textContent = "Check for updates now"; }
 });
 $("#restart").addEventListener("click", () => ask("reload").then(() => window.close(), fail));
+$("#install-now").addEventListener("click", () => installNow().catch(fail));
+
+// ---------- Help: problem report ----------
+function drawReport() {
+  const n = state.problems || 0;
+  $("#report-status").textContent = n === 0 ? "No problems recorded." : n === 1 ? "1 problem recorded." : n + " problems recorded.";
+  $("#report-clear").hidden = !n;
+}
+async function reportText() { return (await ask("report")).text; }
+$("#report-save").addEventListener("click", async () => {
+  try {
+    const text = await reportText(), stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+    const url = URL.createObjectURL(new Blob([text], {type:"text/plain;charset=utf-8"}));
+    const a = el("a"); a.href = url; a.download = "toolbelt-report-" + stamp + ".txt"; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    note("Report saved to your Downloads folder. Send that file.");
+  } catch (e) { fail(e); }
+});
+$("#report-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(await reportText()); note("Report copied. Paste it in a message."); } catch (e) { fail(e); }
+});
+$("#report-issue").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(await reportText());
+    const body = "What happened, and on which site?\n\n\n<!-- The problem report is already copied: paste it below. -->\n";
+    await chrome.tabs.create({url:"https://github.com/HerbertJulio/toolbelt/issues/new?title=" + encodeURIComponent("Problem: ") + "&body=" + encodeURIComponent(body)});
+  } catch (e) { fail(e); }
+});
+$("#report-clear").addEventListener("click", async () => {
+  try { await ask("logClear"); state = await ask("state"); draw(); note("List cleared."); } catch (e) { fail(e); }
+});
 
 (async () => {
   if (await maybeSkip()) return;

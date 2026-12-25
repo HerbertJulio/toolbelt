@@ -37,6 +37,13 @@
         || on(h,"webex.com") && /\/(meet|join|j\.php|w\.php)(\/|$)/.test(p) || on(h,"whereby.com") && p !== "/";
     } catch { return false; }
   }
+  // Streaming services that lock their videos with DRM (Widevine, PlayReady, FairPlay). Their files are
+  // encrypted for the player and cannot be saved; ClipSaver stays out and says why instead of failing.
+  const drmHosts = ["netflix.com","primevideo.com","disneyplus.com","max.com","hbomax.com","play.max.com","globoplay.globo.com",
+    "tv.apple.com","music.apple.com","paramountplus.com","starplus.com","crunchyroll.com","spotify.com","deezer.com","tidal.com","mubi.com","telecineplay.com.br"];
+  function drm(raw) {
+    try { const h = new URL(raw).hostname.toLowerCase(); return drmHosts.find(n => on(h, n)) || ""; } catch { return ""; }
+  }
   const publicUrl = raw => {
     const href = VideoSources.http(raw);
     if (!href || href.length > 12000 || meeting(href)) return "";
@@ -194,7 +201,7 @@
       (!f.audio || (typeof i.audio === "boolean" && i.audio === (f.audio === "yes"))) &&
       (!f.subs || i.subtitles === true) && (!f.container || i.containers?.includes(f.container));
   }
-  globalThis.VideoRules = {modes, shortModes, defaults, prefs, appearance, buttonStyle, youtubePlaylist, meeting, publicUrl, pageKey, routeKey,
+  globalThis.VideoRules = {modes, shortModes, defaults, prefs, appearance, buttonStyle, youtubePlaylist, meeting, drm, publicUrl, pageKey, routeKey,
     hostOf, sessionSite, cleanShare, clip, readTime, time, bytes, qualityName, validate, preferred, describeChoice, sharedLink, sharedOptions,
     resolution, orientation, matches};
 })();

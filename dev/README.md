@@ -18,6 +18,7 @@ package/                       what users get
     icon-*.png                 Toolbelt icon
     core/
       apps.js                  app registry (HUB_APPS)
+      log.js                   problem log (HubLog): keeps errors on this computer, sends nothing
       i18n.js                  interface language (HubI18n), English text as the key
       translations.js          core dictionary (Portuguese)
       background.js            service worker: enables/disables apps, page scripts, updates
@@ -204,11 +205,21 @@ The private key is in `%USERPROFILE%\.toolbelt\signing-key.txt` (or the path in 
 - **Never** put the key in the repository, an email or a chat. Whoever has the key can publish code that runs on every computer with Toolbelt.
 - If the key leaks: create another one with `python publish.py key` in a new file, publish a full installer with the new public key and ask everyone to run INSTALL.cmd.
 
+### Problem log
+
+`core/log.js` defines `HubLog`. The service worker loads it first, and every extension page loads `/core/log.js` before `/core/i18n.js`. It records uncaught errors, unhandled rejections, `console.error` and, on pages, any element shown with the `bad` class. Entries live in `chrome.storage.local` under `hub/log` (300 at most; the same message within a minute only raises its count).
+
+- **Record your own failures** with `HubLog.add({level: "error", app: "<id>", msg})` in background scripts, for example a failed download or a read error. Pages may call it too.
+- **Everything is scrubbed**: URLs keep only origin and path, and Windows user folders become `<user>`. Still, never log cookies, tokens or page text.
+- **Manage → Help** builds the report with `{op: "hub.report"}` and clears the list with `{op: "hub.logClear"}`.
+
+New pages must load `/core/log.js`, or their errors stay out of the report.
+
 ## Things that never change
 
 - **Extension ID** `bjpgfhbhlnjhnffkajdionbkcgilelaa`, set by the manifest `key`. Changing the `key` creates another extension and breaks the bridge and updates.
 - **Bridge name** `app.toolbelt.bridge`. The Windows registration uses this name.
-- **Extension folder** of existing installs. Chrome remembers the path of the loaded extension; `install.json` in the program folder records it (`extensionDir`), and the installer and updater write there.
+- **Extension folder** of existing installs. Chrome remembers the path of the loaded extension; `install.json` in the program folder records it (`extensionDir`), and the installer and updater write there. When a browser already loads the extension from a folder with the bridge next to it, the installer updates that folder, so users never have to load the extension again.
 
 ## Limits
 

@@ -78,6 +78,9 @@ main{padding:12px 12px 6px}
 .primary:hover:not(:disabled){background:var(--lime-hi)}
 .secondary{height:34px;padding:0 14px;border-radius:10px;background:var(--raise);color:var(--ink);font-weight:600;font-size:12.5px}
 .secondary:hover:not(:disabled){background:#2f353c}
+.link{height:34px;padding:0 6px;color:var(--muted);font-size:12px;text-decoration:underline}
+.link:hover:not(:disabled){color:var(--ink)}
+.notice.warn b{color:var(--bad)}
 
 /* On/off switch (native checkbox, keyboard accessible). */
 input[role=switch]{appearance:none;flex:none;position:relative;width:38px;height:22px;margin:0;border-radius:99px;background:#3a414a;cursor:pointer;transition:background .15s}
