@@ -10,9 +10,11 @@ globalThis.Hub = (() => {
   const apps = new Map(HUB_APPS.map(a => [a.id, a])), hooks = new Map();
   const enabled = Object.fromEntries(HUB_APPS.map(a => [a.id, a.enabledByDefault === true]));
   // updateEvery: minutes between automatic update checks. language: "auto" (browser language), "en" or "pt".
+  // channel: "stable" (latest Release) or "beta" (also pre-releases, to try a version before everyone else).
   const UPDATE_EVERY = [60, 180, 360, 720, 1440], LANGUAGES = ["auto", ...HubI18n.languages];
-  let prefs = {autoUpdate:true, updateEvery:180, openLast:false, last:"", language:"auto"}, update = null;
+  let prefs = {autoUpdate:true, updateEvery:180, channel:"stable", openLast:false, last:"", language:"auto"}, update = null;
   const cleanPrefs = (v = {}) => ({autoUpdate:v.autoUpdate !== false, updateEvery:UPDATE_EVERY.includes(v.updateEvery) ? v.updateEvery : 180,
+    channel:v.channel === "beta" ? "beta" : "stable",
     openLast:v.openLast === true, last:apps.has(v.last) ? v.last : "", language:LANGUAGES.includes(v.language) ? v.language : "auto"});
   const ready = local.get(["hub/apps", "hub/prefs", "hub/update"]).then(v => {
     const saved = v["hub/apps"] || {};
@@ -133,7 +135,7 @@ globalThis.Hub = (() => {
       await ready;
       const apply = install === null ? prefs.autoUpdate : install;
       let r;
-      try { r = {...await callBridge({op:"hub.update", force, apply, every:prefs.updateEvery}), error:"", okAt:Date.now()}; }
+      try { r = {...await callBridge({op:"hub.update", force, apply, every:prefs.updateEvery, channel:prefs.channel}), error:"", okAt:Date.now()}; }
       catch (e) {
         // A bridge from an older version has no "hub.update": only the new installer fixes that.
         const error = e.message === "Unknown operation." ? "The local bridge is outdated. Run INSTALL.cmd from the new package once." : e.message;
@@ -172,7 +174,7 @@ globalThis.Hub = (() => {
     let notes = update?.available === version ? update.notes || "" : "";
     // The reload can come before the check that installed the version stored its result: the updater keeps it.
     if (!notes) {
-      try { const r = await callBridge({op:"hub.update", force:false, apply:false, every:prefs.updateEvery}); if (r?.available === version) notes = r.notes || ""; } catch {}
+      try { const r = await callBridge({op:"hub.update", force:false, apply:false, every:prefs.updateEvery, channel:prefs.channel}); if (r?.available === version) notes = r.notes || ""; } catch {}
     }
     await local.set({"hub/whatsNew":{version, previous, notes, at:Date.now()}});
     await notice("hub/updated", HubI18n.t("Toolbelt updated to {version}", {version}), notes || HubI18n.t("Open Toolbelt to see what changed."));
@@ -209,7 +211,7 @@ globalThis.Hub = (() => {
       "Interface language: " + HubI18n.language + " (browser: " + navigator.language + ")",
       "Apps on: " + HUB_APPS.filter(a => enabled[a.id]).map(a => a.id + " " + a.version).join(", "),
       "Apps off: " + (HUB_APPS.filter(a => !enabled[a.id]).map(a => a.id).join(", ") || "none"),
-      "Updates: " + (prefs.autoUpdate ? "automatic" : "manual") + ", every " + prefs.updateEvery + " min",
+      "Updates: " + (prefs.autoUpdate ? "automatic" : "manual") + ", every " + prefs.updateEvery + " min, " + prefs.channel + " channel",
       "Last check: " + (update?.checkedAt ? time(update.checkedAt) : "never") + (update?.error ? " - error: " + update.error : update?.state ? " - " + update.state + " " + (update.available || "") : ""),
       "Local bridge: " + (bridge.error ? "error: " + bridge.error : "bridge " + bridge.bridge + ", yt-dlp " + bridge.version + ", FFmpeg " + (bridge.ffmpeg ? "ok" : "missing") +
         ", Deno " + (bridge.js ? "ok" : "missing") + (bridge.custom ? ", custom download folder" : "")),
@@ -239,7 +241,7 @@ globalThis.Hub = (() => {
     prefs = cleanPrefs({...prefs, ...value});
     await local.set({"hub/prefs":prefs});
     if (prefs.updateEvery !== before.updateEvery) await scheduleChecks(true);
-    if (prefs.autoUpdate && !before.autoUpdate) void checkUpdate(true);
+    if ((prefs.autoUpdate && !before.autoUpdate) || prefs.channel !== before.channel) void checkUpdate(true);
     return prefs;
   }
   function openPanel(id, windowId) {

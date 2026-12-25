@@ -7,6 +7,7 @@ const rank={ready:0,checking:1,found:2,failed:3};
 let tab=null, snap=null, history=[], timer=null, showAll=false, videoKey="", noteTimer=null;
 
 const ICONS={
+  bell:"M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4",
   down:"M12 4v11M7 10l5 5 5-5M5 20h14", more:"M6 12h.01M12 12h.01M18 12h.01", folder:"M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z",
   play:"M8 5.5v13l10.5-6.5z", x:"M6 6l12 12M18 6 6 18", check:"M5 12.5l4.5 4.5L19 7.5", retry:"M4 12a8 8 0 1 0 2.4-5.7M4 4.5V8h3.5",
   gear:"M4 7h9m4 0h3M4 17h3m4 0h9M15 5v4M9 15v4", panel:"M4 5h16v14H4zM14.5 5v14", link:"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
@@ -132,7 +133,7 @@ function drawPlaylist(){
   const head=snap.playlist&&snap.playlist.url===url?snap.playlist:null, a=head?.auto, reading=head?.phase==="reading";
   $("#pl-title").textContent=head?.title||"YouTube playlist";$("#pl-title").translate=!head?.title;
   const line=$("#pl-line");line.className="";
-  const mode=MODE_NAME[snap.prefs.mode]||"Video";
+  const mode=snap.prefs.mode==="audio"?R.audioName(snap.prefs):MODE_NAME[snap.prefs.mode]||"Video";
   const format="Format: "+mode+(snap.prefs.mode==="audio"?"":snap.prefs.limit?", up to "+snap.prefs.limit+"p":", best quality");
   if(a){
     line.replaceChildren(...dots([reading?"Reading the list…":"",head.available+" videos",a.queued+" queued",a.saved?a.saved+" already downloaded":"",a.unavailable+head.skipped?(a.unavailable+head.skipped)+" unavailable":"",head.phase==="failed"?head.error:""]));
@@ -151,6 +152,27 @@ $("#pl-go").onclick=()=>Promise.resolve().then(async()=>{
 }).catch(e=>{failure(e);$("#pl-go").disabled=false;});
 $("#pl-cancel").onclick=()=>msg("playlistCancel",{url:snap.playlistUrl}).then(out=>{note(out.cancelled+" downloads cancelled.","good");return refresh();}).catch(failure);
 $("#pl-choose").onclick=()=>openPanel("playlist").catch(failure);
+
+// ---------- Channel: follow it, and its new videos download on their own ----------
+const handleOf=url=>{try{const p=decodeURIComponent(new URL(url).pathname.split("/")[1]||"");return p.startsWith("@")?p:"";}catch{return "";}};
+function drawChannel(){
+  const box=$("#channel"), url=snap?.channel, f=snap?.following;
+  box.hidden=!url||snap.blocked;if(box.hidden)return;
+  const name=f?.title||handleOf(url);
+  $("#ch-title").textContent=name||"YouTube channel";$("#ch-title").translate=!name; // channel/UC… addresses have no readable name yet
+  const line=$("#ch-line");line.className="";
+  if(!f)line.textContent="New videos download on their own, into a folder named after the channel.";
+  else if(f.error){line.className="bad";line.textContent="Could not check: "+f.error;}
+  else line.replaceChildren(...dots(["Following",f.lastNewAt?f.lastNew+" new on the last check":"Checked every 6 hours"]));
+  $("#ch-follow").hidden=!!f;$("#ch-unfollow").hidden=!f;
+}
+$("#ch-follow").onclick=()=>Promise.resolve().then(async()=>{
+  $("#ch-follow").disabled=true;
+  snap.following=await msg("followAdd",{url:snap.channel});
+  note("Following "+snap.following.title+". New videos will download on their own.","good");drawChannel();
+}).catch(failure).finally(()=>{$("#ch-follow").disabled=false;});
+$("#ch-unfollow").onclick=()=>msg("followRemove",{id:snap.following.id}).then(()=>{snap.following=null;note("Stopped following this channel.","good");drawChannel();}).catch(failure);
+$("#ch-manage").onclick=()=>openPanel("settings").catch(failure);
 
 // ---------- Downloads ----------
 function speedLine(j){
@@ -194,6 +216,7 @@ function drawJobs(){
 function drawDefaults(){
   const p=snap?.prefs;if(!p)return;
   for(const b of document.querySelectorAll(".seg button"))b.setAttribute("aria-checked",String(b.dataset.mode===p.mode));
+  document.querySelector('.seg button[data-mode="audio"]').textContent=R.audioName(p);
   const lim=$("#limit");if(![...lim.options].some(o=>o.value===String(p.limit)))lim.add(new Option("Up to "+p.limit+"p",String(p.limit)));
   lim.value=String(p.limit);lim.disabled=p.mode==="audio";
   const site=snap.site, paused=p.hiddenSites.includes(site), pause=$("#pause-site");
@@ -214,7 +237,7 @@ async function refresh(){
   catch{snap={rows:[],jobs:await msg("jobs").catch(()=>[]),prefs:snap?.prefs||R.prefs(),page:"",site:"",blocked:true};}
   history=await msg("history",{limit:8}).catch(()=>history);
   $("#site").textContent=snap.site||"This tab";$("#site").translate=!snap.site;
-  drawPlaylist();drawVideos();drawJobs();drawDefaults();
+  drawPlaylist();drawChannel();drawVideos();drawJobs();drawDefaults();
 }
 function schedule(){if(!timer)timer=setTimeout(()=>{timer=null;refresh().catch(failure);},150);}
 

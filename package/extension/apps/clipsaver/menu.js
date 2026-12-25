@@ -110,7 +110,10 @@ details[open] summary{border-bottom:1px solid var(--line)}
     const seg = h("div",{class:"seg",role:"group","aria-label":"Format"});
     const chips = h("div",{class:"chips",role:"group","aria-label":"Quality"});
     const qualityGroup = h("div",{class:"group"}, h("div",{class:"lbl"}, "Quality", h("span",{class:"qnote"})), chips);
-    const audioNote = h("p",{class:"note",hidden:true,text:"High-quality MP3 (VBR, about 190 kbps)."});
+    // One line per audio format chosen in Settings > Default download.
+    const AUDIO_NOTES = {mp3:"High-quality MP3 (VBR, about 190 kbps).", m4a:"M4A (AAC), kept as the site sends it when possible.",
+      opus:"Opus, the smallest file at the same quality.", flac:"FLAC, for editing. Larger file, same quality as the source."};
+    const audioNote = h("p",{class:"note",hidden:true,text:AUDIO_NOTES.mp3});
     const from = h("input",{placeholder:"0:00",inputmode:"decimal",autocomplete:"off","aria-label":"Clip start"});
     const to = h("input",{placeholder:"end",inputmode:"decimal",autocomplete:"off","aria-label":"Clip end"});
     const nowBtn = target => cfg.playhead ? h("button",{type:"button",title:"Use the video's current time","aria-label":"Use the video's current time",onclick:() => void markNow(target)}, icon("clock",15)) : null;
@@ -170,7 +173,7 @@ details[open] summary{border-bottom:1px solid var(--line)}
     }
     function drawSeg(info) {
       seg.replaceChildren();
-      const kinds = [["full","Video","play"],["audio","MP3","down"],["mute","No audio","eyeoff"]].filter(([k]) => (k === "audio" || info.video) && (k === "mute" || info.audio));
+      const kinds = [["full","Video","play"],["audio",R.audioName(data.prefs),"down"],["mute","No audio","eyeoff"]].filter(([k]) => (k === "audio" || info.video) && (k === "mute" || info.audio));
       for (const [k,text] of kinds) seg.append(h("button",{type:"button","aria-pressed":String(k === mode),onclick:() => { mode = k; drawChoice(); }}, text));
     }
     function drawChips(info) {
@@ -193,6 +196,7 @@ details[open] summary{border-bottom:1px solid var(--line)}
       if (mode === "full" && height && !info.qualities.some(q => q.height === height && q.sound)) height = 0;
       drawSeg(info); drawChips(info);
       qualityGroup.hidden = mode === "audio"; audioNote.hidden = mode !== "audio";
+      audioNote.textContent = AUDIO_NOTES[data.prefs?.audio] || AUDIO_NOTES.mp3;
       validate();
     }
     function validate() {
@@ -200,7 +204,7 @@ details[open] summary{border-bottom:1px solid var(--line)}
       try {
         const o = options(), info = row.info, q = info.qualities.find(x => x.height === (o.height || info.qualities.find(y => mode !== "full" || y.sound)?.height));
         const cutting = o.clip.start || o.clip.end != null;
-        goText.textContent = "Download " + (cutting ? "clip as " : "") + (o.mode === "audio" ? "MP3" : o.mode === "mute" ? "MP4 without audio" : "MP4") + (o.mode !== "audio" && q ? " · " + R.qualityName(q) : "");
+        goText.textContent = "Download " + (cutting ? "clip as " : "") + (o.mode === "audio" ? R.audioName(data.prefs) : o.mode === "mute" ? "MP4 without audio" : "MP4") + (o.mode !== "audio" && q ? " · " + R.qualityName(q) : "");
         const size = o.mode === "audio" ? info.audioBytes : q?.bytes || (!o.height ? info.bytes : 0);
         goSize.textContent = size && !cutting ? "~" + R.bytes(size) : "";
         const end = o.clip.end ?? (info.duration ? info.duration*1000 : null);
@@ -274,7 +278,7 @@ details[open] summary{border-bottom:1px solid var(--line)}
     }
     async function saveDefault() {
       try { const o = options(), q = selected().info.qualities.find(x => x.height === o.height);
-        await cfg.save(o.mode, q ? Math.min(q.width || q.height, q.height) : 0, subs.checked); say("Default saved: " + R.describeChoice(o, selected().info) + "."); }
+        await cfg.save(o.mode, q ? Math.min(q.width || q.height, q.height) : 0, subs.checked); say("Default saved: " + R.describeChoice(o, selected().info, data.prefs) + "."); }
       catch (e) { say(e.message, true); }
     }
     async function cover() {

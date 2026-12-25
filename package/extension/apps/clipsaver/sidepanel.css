@@ -140,3 +140,7 @@ button.cancel{color:var(--warn)}
 .pl-item small{min-width:1.6em;font-variant-numeric:tabular-nums}
 #pl-items{margin-bottom:11px}
 @media (prefers-reduced-motion:reduce){.job .bar i{transition:none}.job .bar.wait i{animation:none}}
+#follow-list{display:grid;gap:6px;margin:6px 0 10px}
+.follow{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:8px 12px;border:1px solid var(--border);border-radius:10px}
+.follow-meta{display:grid;gap:2px;min-width:0}
+.follow-meta strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

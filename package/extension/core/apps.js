@@ -23,7 +23,7 @@ globalThis.HUB_APPS = Object.freeze([
     id: "clipsaver",
     name: "ClipSaver",
     description: "Download videos from YouTube, Instagram, TikTok, Facebook, LinkedIn and thousands of other sites.",
-    version: "6.2.0",
+    version: "6.3.0",
     icon: "apps/clipsaver/icon-128.png",
     enabledByDefault: true,
     popup: "apps/clipsaver/popup.html",

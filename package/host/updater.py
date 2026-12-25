@@ -29,6 +29,9 @@ WORK = ROOT / ".update"
 PRODUCT = "toolbelt"
 # Catalog of the repository's latest Release. To move to another repository, publish a version with the new URL.
 CATALOG = "https://github.com/HerbertJulio/toolbelt/releases/latest/download/catalog.json"
+# Beta channel: newest published Release, pre-releases included (GitHub API, no sign-in). Same signature rules.
+RELEASES = "https://api.github.com/repos/{}/releases?per_page=20"
+LIST_LIMIT = 2 * 1024 * 1024
 # Publisher's public key. The private key stays only on the publisher's computer (see dev/publish.py).
 PUBLIC_KEY = "df5d33be9b33faedaf8eb8be70b07544b0369c9a1c077fb5e607707fa74dcfd5"
 # Offline testing: update-test.json in the install folder, containing {"catalog": "file:///C:/.../catalog.json"}.
@@ -174,7 +177,40 @@ def installed_version():
         raise UpdateError("Could not read the installed extension version.") from None
 
 
-def catalog_url():
+def repository():
+    m = re.match(r"^https://github\.com/([\w.-]+/[\w.-]+)/releases/", CATALOG)
+    if not m:
+        raise UpdateError("The update address is not a GitHub repository.")
+    return m.group(1)
+
+
+def beta_catalog():
+    """Catalog of the newest Release, pre-releases included. Drafts and odd tags are skipped; the catalog itself
+    is still verified against PUBLIC_KEY, so the list only says where to look."""
+    repo = repository()
+    raw = download(RELEASES.format(repo), LIST_LIMIT, False, accept="application/vnd.github+json")
+    try:
+        releases = json.loads(raw.decode("utf-8"))
+    except ValueError:
+        raise UpdateError("The list of versions is unreadable.") from None
+    prefix = "https://github.com/" + repo + "/releases/download/"
+    best = None
+    for rel in releases if isinstance(releases, list) else []:
+        if not isinstance(rel, dict) or rel.get("draft"):
+            continue
+        tag = str(rel.get("tag_name") or "").removeprefix("v")
+        if not VERSION.match(tag):
+            continue
+        url = next((a.get("browser_download_url") for a in rel.get("assets") or []
+                    if isinstance(a, dict) and a.get("name") == "catalog.json"), None)
+        if isinstance(url, str) and url.startswith(prefix) and (best is None or numbers(tag) > best[0]):
+            best = (numbers(tag), url)
+    if best is None:
+        raise UpdateError("No version has been published yet.")
+    return best[1]
+
+
+def catalog_url(channel="stable"):
     """Catalog URL, and whether file:/// URLs are allowed (local test mode only)."""
     if TEST_OVERRIDE.is_file():
         try:
@@ -183,13 +219,15 @@ def catalog_url():
             value = None
         if isinstance(value, str) and value:
             return value, True
+    if channel == "beta":
+        return beta_catalog(), False
     return CATALOG, False
 
 
-def download(url, limit, local):
+def download(url, limit, local, accept="application/octet-stream"):
     if not isinstance(url, str) or not (url.startswith("https://") or local and url.startswith("file:///")):
         raise UpdateError("Invalid update URL.")
-    request = urllib.request.Request(url, headers={"User-Agent": "Toolbelt-updater/1", "Accept": "application/octet-stream"})
+    request = urllib.request.Request(url, headers={"User-Agent": "Toolbelt-updater/1", "Accept": accept})
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
             data = response.read(limit + 1)
@@ -373,12 +411,13 @@ def run(req):
     now = int(time.time() * 1000)
     if not force and 0 <= now - int(saved.get("checkedAt") or 0) < min_gap(req.get("every")):
         return {**saved, "skipped": True}
-    url, local = catalog_url()
+    channel = "beta" if req.get("channel") == "beta" else "stable"
+    url, local = catalog_url(channel)
     with lock():
         installed = installed_version()
         cat = open_catalog(download(url, CATALOG_LIMIT, local), local)
         available = cat["version"]
-        result = {"state": "current", "installed": installed, "available": available,
+        result = {"state": "current", "installed": installed, "available": available, "channel": channel,
                   "notes": str(cat.get("notes") or "")[:2000], "checkedAt": now}
         if numbers(available) > numbers(installed):
             if apply:

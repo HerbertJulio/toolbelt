@@ -139,6 +139,7 @@ function drawList() {
 function drawUpdates() {
   const u = state.update || {}, s = $("#update-status"), v = state.version;
   $("#auto-update").checked = state.prefs.autoUpdate; $("#open-last").checked = state.prefs.openLast;
+  $("#beta-channel").checked = state.prefs.channel === "beta";
   s.className = "status"; s.replaceChildren();
   if (state.pending) s.append(el("b", null, "Version " + state.pending + " downloaded."), " It goes live on its own when no download is running.");
   else if (available()) s.append(el("b", null, "Version " + available() + " is available."), " Checked " + ago(u.checkedAt) + ".");
@@ -155,7 +156,8 @@ function drawUpdates() {
   $("#restart").hidden = !state.pending;
   $("#install-now").hidden = !!state.pending || !available();
   drawReport();
-  $("#update-every").value = String(state.prefs.updateEvery); $("#update-every").disabled = !state.prefs.autoUpdate;
+  // Checks run with automatic updates off too (they only announce the new version), so the interval always applies.
+  $("#update-every").value = String(state.prefs.updateEvery);
   $("#language").value = state.prefs.language;
 }
 function drawFooter() {
@@ -184,7 +186,14 @@ $("#open-manage").addEventListener("click", () => show("manage"));
 $("#back").addEventListener("click", () => show("grid"));
 $("#auto-update").addEventListener("change", e => {
   ask("prefs", {value:{autoUpdate:e.target.checked}}).then(p => {
-    state.prefs = p; $("#update-every").disabled = !p.autoUpdate; note(p.autoUpdate ? "Automatic updates on." : "Automatic updates off.");
+    state.prefs = p; note(p.autoUpdate ? "Automatic updates on." : "Automatic updates off.");
+  }, err => { e.target.checked = !e.target.checked; fail(err); });
+});
+// Back to stable: a test version newer than the latest stable one stays until a newer stable version comes out.
+$("#beta-channel").addEventListener("change", e => {
+  ask("prefs", {value:{channel:e.target.checked ? "beta" : "stable"}}).then(p => {
+    state.prefs = p;
+    note(p.channel === "beta" ? "Test versions on. Checking for updates…" : "Back to stable versions. You keep this version until a newer stable one comes out.");
   }, err => { e.target.checked = !e.target.checked; fail(err); });
 });
 $("#update-every").addEventListener("change", e => {
