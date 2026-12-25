@@ -146,7 +146,7 @@ function jobCard(j){
   const card=node("article","job"), top=node("div","job-head");top.append(verbatim("strong",j.title),node("span","state "+j.phase,label[j.phase]||j.phase));
   card.append(top);
   if(j.options){
-    const opt=j.options,parts=[R.modes[opt.mode],opt.height?opt.height+"p":"",opt.subs?"subtitles":""];
+    const opt=j.options,parts=[opt.mode==="audio"&&opt.audio?R.audioName(opt):R.modes[opt.mode],opt.height?opt.height+"p":"",opt.subs?"subtitles":""];
     if(opt.clip?.start||opt.clip?.end!=null)parts.push(R.time(opt.clip.start)+" – "+(opt.clip.end===null?"end":R.time(opt.clip.end)));
     const line=node("small");line.append(...dots(parts));card.append(line);
   }
@@ -211,7 +211,7 @@ function updateCut(){
     const opt=formOptions(),c=opt.clip, duration=r.info.duration;
     $("#length").textContent=c.start||c.end!=null?"Clip · "+(c.end!=null||duration?R.time((c.end??duration*1000)-c.start):"to the end"):"Full video";
     $("#length").className="muted";$("#save-one").disabled=false;$("#share").disabled=!r.share;
-    $("#save-one").textContent=(c.start||c.end!=null?"Download clip as ":"Download ")+(opt.mode==="audio"?"MP3":opt.mode==="mute"?"MP4 without audio":"MP4 with audio");
+    $("#save-one").textContent=(c.start||c.end!=null?"Download clip as ":"Download ")+(opt.mode==="audio"?R.audioName(state.prefs):opt.mode==="mute"?"MP4 without audio":"MP4 with audio");
   }catch(e){$("#length").textContent=e.message;$("#length").className="bad";$("#save-one").disabled=true;$("#share").disabled=true;}
 }
 function optionsFor(r,wanted){
@@ -237,7 +237,7 @@ function drawDetail(){
     let preferred;
     try{preferred=r.shared?R.validate(i,r.shared):R.preferred(i,state.prefs);}catch(e){$("#dt-error").textContent=e.message;}
     const mode=$("#mode");mode.replaceChildren();
-    for(const [value,text] of Object.entries(R.modes))if((value==="audio"||i.video)&&(value==="mute"||i.audio))option(mode,value,text);
+    for(const [value,text] of Object.entries(R.modes))if((value==="audio"||i.video)&&(value==="mute"||i.audio))option(mode,value,value==="audio"?R.audioName(state.prefs):text);
     if(preferred)mode.value=preferred.mode;
     const c=preferred?.clip||{start:0,end:null};
     $("#cut-start").value=c.start?R.time(c.start):"";$("#cut-end").value=c.end!=null?R.time(c.end):"";$("#dt-subs").checked=!!preferred?.subs;
@@ -262,7 +262,8 @@ function drawSettings(){
   const limit=form.elements.namedItem("limit");
   if(![...limit.options].some(o=>o.value===String(p.limit)))option(limit,p.limit,"Up to "+p.limit+"p");
   for(const k of ["mode","limit","visibility","click"])form.elements.namedItem(k).value=String(p[k]);
-  for(const k of ["subs","session","notify"])form.elements.namedItem(k).checked=!!p[k];
+  for(const k of ["subs","session","notify","embed","sponsor"])form.elements.namedItem(k).checked=!!p[k];
+  form.elements.namedItem("audio").value=p.audio;
   limit.disabled=p.mode==="audio";
   globalThis.ClipSaverPanel?.appearance();
   const paused=p.hiddenSites.includes(state.site);
@@ -270,7 +271,7 @@ function drawSettings(){
   $("#pause-site").textContent=state.meeting?"Calls are already excluded":(paused?"Show the buttons on ":"Hide the buttons on ")+(state.site||"this site");
   $("#paused-sites").replaceChildren(...p.hiddenSites.filter(h=>h!==state.site).map(h=>button("Resume on "+h,()=>toggleSite(h),"link")));
   if(!folderInfo)void action(readFolder);
-  void drawShortcuts();
+  void drawShortcuts();void action(drawFollows);
 }
 async function readFolder(change){
   // #folder-path is a <code> element, which HubI18n skips: its status text is translated here.
@@ -280,6 +281,24 @@ async function readFolder(change){
   $("#folder-path").textContent=folderInfo.folder;$("#folder-reset").hidden=!folderInfo.custom;
   if(change&&folderInfo.changed)note("New downloads will be saved to "+folderInfo.folder+".");
 }
+// Followed channels: each one is checked every 6 hours by the service worker.
+async function drawFollows(){
+  const list=await msg("follows");
+  const when=t=>new Date(t).toLocaleString(HubI18n.locale(),{dateStyle:"short",timeStyle:"short"});
+  $("#follow-empty").hidden=list.length>0;$("#follow-check").hidden=!list.length;
+  $("#follow-list").replaceChildren(...list.map(f=>{
+    const row=node("div","follow"), meta=node("div","follow-meta"), line=node("small",f.error?"bad":"");
+    if(f.error)line.textContent="Could not check: "+f.error;
+    else line.append(...dots(["Checked "+when(f.checkedAt),f.lastNewAt?f.lastNew+" new on the last check":""]));
+    meta.append(verbatim("strong",f.title),line);
+    row.append(meta,button("Stop following",async()=>{await msg("followRemove",{id:f.id});await drawFollows();note("Stopped following "+f.title+".");},"link"));
+    return row;
+  }));
+}
+$("#follow-check").addEventListener("click",()=>action(async()=>{
+  const b=$("#follow-check");b.disabled=true;
+  try{const r=await msg("followCheck");note(r.found?r.found+" new videos queued.":"No new videos.");await drawFollows();}finally{b.disabled=false;}
+}));
 async function drawShortcuts(){
   const cmds=await chrome.commands.getAll().catch(()=>[]);
   const names={"_execute_action":"Open Toolbelt","download-video":"Download the video on screen","video-options":"Options for the video on screen"};
@@ -288,7 +307,7 @@ async function drawShortcuts(){
 async function savePrefs(){
   const form=$("#prefs"), f=form.elements;
   const value={mode:f.mode.value,limit:Number(f.limit.value),visibility:f.visibility.value,click:f.click.value,
-    subs:f.subs.checked,session:f.session.checked,notify:f.notify.checked};
+    subs:f.subs.checked,session:f.session.checked,notify:f.notify.checked,audio:f.audio.value,embed:f.embed.checked,sponsor:f.sponsor.checked};
   await msg("settings",{value});await load();drawSettings();note("Setting saved.");
 }
 async function toggleSite(h){

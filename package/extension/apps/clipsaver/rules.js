@@ -5,6 +5,9 @@
   const locale = () => globalThis.HubI18n?.locale() || "en-US";
   const modes = {full:"MP4 with audio", audio:"MP3", mute:"MP4 without audio"};
   const shortModes = {full:"Video", audio:"MP3 audio", mute:"No audio"};
+  // Audio-only file format (Settings > Default download). The bridge does the conversion.
+  const audioFormats = {mp3:"MP3", m4a:"M4A", opus:"Opus", flac:"FLAC"};
+  const audioName = p => audioFormats[p?.audio] || "MP3";
   // The "context" position (right-click only) was removed in 4.1: anyone who had chosen it falls back to "auto".
   const positions = ["auto","top-left","top-right","bottom-left","bottom-right"];
   const looks = ["compact","label","hover","hidden"];
@@ -13,6 +16,7 @@
   // LinkedIn serves the public page without a session, and YouTube may flag accounts used by tools.
   const sessionSites = ["instagram.com","facebook.com","fb.watch","tiktok.com","x.com","twitter.com","threads.net","threads.com","vimeo.com","reddit.com"];
   const defaults = {v:4, mode:"full", limit:0, visibility:"compact", click:"menu", notify:true, subs:false, session:true,
+    audio:"mp3", embed:true, sponsor:false,
     hiddenSites:[], appearance:baseStyle, siteStyles:{}};
   function buttonStyle(value = {}, base = baseStyle) {
     const number = (n,min,max,fallback) => Number.isFinite(n) ? Math.round(Math.min(max,Math.max(min,n))) : fallback;
@@ -27,6 +31,15 @@
       if (!/^https?:$/.test(u.protocol) || u.username || u.password || !(on(u.hostname,"youtube.com") || u.hostname === "youtu.be")) return "";
       const id = u.searchParams.get("list");
       return /^[\w-]{2,160}$/.test(id || "") ? "https://www.youtube.com/playlist?list=" + id : "";
+    } catch { return ""; }
+  }
+  // A YouTube channel page (youtube.com/@name, /channel/UC…, /c/name, /user/name), as its base address; "" otherwise.
+  function youtubeChannel(raw) {
+    try {
+      const u = new URL(raw, "https://www.youtube.com/");
+      if (!/^https?:$/.test(u.protocol) || u.username || u.password || !on(u.hostname,"youtube.com")) return "";
+      const m = u.pathname.match(/^\/(@[^/?#\s]{1,100}|channel\/UC[\w-]{22}|c\/[^/?#\s]{1,100}|user\/[^/?#\s]{1,100})(?:\/|$)/);
+      return m ? "https://www.youtube.com/" + m[1] : "";
     } catch { return ""; }
   }
   const protectedHosts = ["meet.google.com","teams.microsoft.com","teams.live.com","teams.cloud.microsoft","meet.jit.si","app.whereby.com"];
@@ -85,6 +98,7 @@
       appearance:style, siteStyles, visibility,
       click:value.click === "quick" ? "quick" : "menu",
       notify:value.notify !== false, subs:value.subs === true, session:value.session !== false,
+      audio:Object.hasOwn(audioFormats,value.audio) ? value.audio : "mp3", embed:value.embed !== false, sponsor:value.sponsor === true,
       hiddenSites:Array.isArray(value.hiddenSites) ? [...new Set(value.hiddenSites.filter(h => typeof h === "string" && /^[a-z0-9.-]+$/i.test(h)))] : []};
   }
   function cleanShare(raw) {
@@ -160,11 +174,11 @@
     }
     return validate(info, {mode, height, clip:{}, subs:p.subs});
   }
-  function describeChoice(o, info) {
+  function describeChoice(o, info, p) {
     if (!o) return "";
     const q = info?.qualities?.find(x => x.height === o.height);
     // Ends up inside longer messages ("Queued: …", "Default saved: …"), so it is translated here.
-    const parts = [o.mode === "audio" ? "MP3" : o.mode === "mute" ? tr("MP4 without audio") : "MP4", o.mode === "audio" ? "" : q ? qualityName(q) : tr("best quality")];
+    const parts = [o.mode === "audio" ? audioName(p) : o.mode === "mute" ? tr("MP4 without audio") : "MP4", o.mode === "audio" ? "" : q ? qualityName(q) : tr("best quality")];
     if (o.clip?.start || o.clip?.end != null) parts.push(tr("clip {start}–{end}", {start:time(o.clip.start), end:o.clip.end == null ? tr("end") : time(o.clip.end)}));
     return parts.filter(Boolean).join(" · ");
   }
@@ -201,7 +215,7 @@
       (!f.audio || (typeof i.audio === "boolean" && i.audio === (f.audio === "yes"))) &&
       (!f.subs || i.subtitles === true) && (!f.container || i.containers?.includes(f.container));
   }
-  globalThis.VideoRules = {modes, shortModes, defaults, prefs, appearance, buttonStyle, youtubePlaylist, meeting, drm, publicUrl, pageKey, routeKey,
+  globalThis.VideoRules = {modes, shortModes, audioFormats, audioName, defaults, prefs, appearance, buttonStyle, youtubePlaylist, youtubeChannel, meeting, drm, publicUrl, pageKey, routeKey,
     hostOf, sessionSite, cleanShare, clip, readTime, time, bytes, qualityName, validate, preferred, describeChoice, sharedLink, sharedOptions,
     resolution, orientation, matches};
 })();

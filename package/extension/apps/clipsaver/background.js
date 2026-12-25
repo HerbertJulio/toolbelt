@@ -319,14 +319,21 @@ const batches=new Map();
 const batchStore=b=>session.set({["batch/"+b.id]:b});
 async function batchFinished(j){
   const b=batches.get(j.batch);if(!b)return;
-  if(j.phase==="done")b.done++;else if(j.phase==="failed")b.failed++;else b.cancelled++;
+  // Count each job once. A job that is already "done" but still saving its history is not finished for the batch
+  // yet: it is open until it is counted here, so two downloads ending together still give one notification.
+  const counted=b.counted||(b.counted=[]);
+  if(j.id){
+    if(counted.includes(j.id))return;
+    counted.push(j.id);
+    if(j.phase==="done")b.done++;else if(j.phase==="failed")b.failed++;else b.cancelled++;
+  }
   await batchStore(b);
-  const open=[...jobs.values()].some(x=>x.batch===b.id&&busy.includes(x.phase));
+  const open=[...jobs.values()].some(x=>x.batch===b.id&&!counted.includes(x.id)&&x.phase!=="cancelled");
   if(open||b.reading)return;
   batches.delete(b.id);await session.remove("batch/"+b.id);
   if(!preferences.notify||!chrome.notifications||!b.done&&!b.failed)return;
   chrome.notifications.create("batch/"+b.id,{type:"basic",iconUrl:Hub.url("apps/clipsaver/icon-128.png"),priority:0,
-    title:tr("Playlist downloaded"),message:(b.title||tr("YouTube playlist")).slice(0,120)+"\n"+
+    title:tr(b.kind==="channel"?"New videos downloaded":"Playlist downloaded"),message:(b.title||tr("YouTube playlist")).slice(0,120)+"\n"+
       tr(b.failed?"{done} saved · {failed} failed":"{done} saved",{done:b.done,failed:b.failed})+(b.folder?"\n"+tr("Folder: {folder}",{folder:b.folder}):"")}).catch?.(()=>{});
 }
 async function compactJobs(){
@@ -342,7 +349,7 @@ function workDownloads(){
   }
 }
 function notify(j){
-  if(j.batch&&batches.has(j.batch))return; // the playlist gets one notification at the end
+  if(j.batch)return; // a playlist or channel gets one notification for the whole batch
   if(!preferences.notify || !chrome.notifications || j.phase==="cancelled")return;
   const ok=j.phase==="done";
   chrome.notifications.create("job/"+j.id,{type:"basic",iconUrl:Hub.url(ok?"apps/clipsaver/icon-128.png":"apps/clipsaver/downloading-128.png"),priority:0,
@@ -360,6 +367,7 @@ async function runJob(j){
     checkSignal(signal);
     if(r.status!=="ready")throw Error(r.error||"Video unavailable.");
     const options=j.requested ? R.validate(r.info,j.requested) : r.shared ? R.validate(r.info,r.shared) : R.preferred(r.info,j.prefs);
+    if(options.mode==="audio")options.audio=preferences.audio; // file format of audio downloads (Settings)
     j.options=options;j.title=r.info.title;j.poster=R.publicUrl(r.info.poster||r.hint?.poster)||"";j.url=r.share||r.url||j.url;
     j.phase="running";j.stage="Starting";await updateJob(j);
     let last=0;
@@ -377,7 +385,7 @@ async function runJob(j){
         const sourceHeightUnknown=Boolean(n && options.height && !info.qualities.length);
         R.validate(info,sourceHeightUnknown?{...options,height:0}:options);
         const request=await withSession({op:"download",url:source.url,referer:r.referer,entry:source.url===r.entryUrl?r.entry||0:0,...options,sourceHeightUnknown,order:j.order||0,
-          title:r.info.title||"",subfolder:j.folder||"",bestHeight:info.qualities.find(q=>options.mode!=="full" || q.sound)?.height || 0});
+          title:r.info.title||"",subfolder:j.folder||"",embed:preferences.embed,sponsor:preferences.sponsor,bestHeight:info.qualities.find(q=>options.mode!=="full" || q.sound)?.height || 0});
         j.file=await native(request,progress,signal);
         break;
       }catch(e){
@@ -402,7 +410,7 @@ async function enqueue(list,options,batch=null){
     try{
       if(r.status==="excluded")throw Error(r.error || "Unavailable.");
       const wanted=options || r.shared || null;
-      if(r.status==="ready"){const o=wanted?R.validate(r.info,wanted):R.preferred(r.info,preferences);choice=choice||R.describeChoice(o,r.info);}
+      if(r.status==="ready"){const o=wanted?R.validate(r.info,wanted):R.preferred(r.info,preferences);choice=choice||R.describeChoice(o,r.info,preferences);}
       const signature=JSON.stringify([r.id,wanted,wanted?null:preferences.mode,wanted?null:preferences.limit]);
       const prior=jobs.get(signatures.get(signature));
       if(prior && ["queued","checking","running"].includes(prior.phase)){added.push(prior.id);continue;}
@@ -455,8 +463,9 @@ function readyCount(){
 }
 async function hydrate(){
   await Hub.ready;
-  const [saved,config]=await Promise.all([session.get(null),local.get(["preferences","history"])]);
+  const [saved,config]=await Promise.all([session.get(null),local.get(["preferences","history","follows"])]);
   preferences=R.prefs(config.preferences);history=Array.isArray(config.history)?config.history:[];rebuildSaved();
+  follows=Array.isArray(config.follows)?config.follows.filter(f=>f&&/^UC[\w-]{22}$/.test(f.id)&&Array.isArray(f.seen)):[];void followSchedule().catch(()=>{});
   for(const [k,v] of Object.entries(saved)){
     if(k.startsWith("media/")){v.visible=false;v.watchers={};v.page=R.routeKey(v.page);v.key=rowKey(v.tab,v.page,v.sources[0].url,v.child?v.entry:0);if(v.status==="checking" || v.status==="ready"&&v.info?.api!==API){v.status="found";v.info=null;v.readyAt=0;}rows.set(v.id,v);index.set(v.key,v.id);sequence=Math.max(sequence,v.order);}
     if(k.startsWith("playlist/")){if(v.phase==="reading")v.phase="paused";playlists.set(v.tab,v);}
@@ -684,6 +693,89 @@ async function queuePlaylist(tab,m){
   const items=s.items.filter(v=>m.all||ids.has(v.videoId));
   return enqueue(playlistRows(tab.id,s,items),m.options||null,{id:s.url,numbered:m.numbered!==false,folder:m.folder===true?s.title:""});
 }
+// ---------- Followed channels: new uploads download on their own ----------
+// Each followed channel is checked every few hours. Videos already on the channel when it was followed are not
+// downloaded; new ones go into a folder named after the channel, in the default format. Stored in "follows".
+const FOLLOW_ALARM="clipsaver-follow", FOLLOW_EVERY=360, FOLLOW_SEEN=300, FOLLOW_MAX=50, FOLLOW_PER_CHECK=10;
+let follows=[], followChecking=null;
+const followView=f=>({id:f.id,title:f.title,url:f.url,page:f.page,added:f.added,checkedAt:f.checkedAt||0,error:f.error||"",lastNew:f.lastNew||0,lastNewAt:f.lastNewAt||0});
+const followsSave=()=>local.set({follows});
+const sameChannel=(f,page)=>!!page&&[f.url,f.page].some(u=>u&&u.toLowerCase()===page.toLowerCase());
+async function followSchedule(){
+  if(!follows.length){await chrome.alarms.clear(FOLLOW_ALARM);return;}
+  const alarm=await chrome.alarms.get(FOLLOW_ALARM);
+  if(alarm?.periodInMinutes!==FOLLOW_EVERY)await chrome.alarms.create(FOLLOW_ALARM,{delayInMinutes:FOLLOW_EVERY,periodInMinutes:FOLLOW_EVERY});
+}
+const watchUrl=id=>"https://www.youtube.com/watch?v="+id;
+function channelRows(f,items){
+  return items.map(v=>({id:"ch/"+f.id+"/"+v.videoId,tab:-1,page:f.url,referer:f.url,site:"youtube.com",
+    sources:[{url:watchUrl(v.videoId),kind:"post"}],hint:{title:v.title,duration:v.duration},order:0,status:"found",visible:false,share:watchUrl(v.videoId),docs:[]}));
+}
+async function followAdd(raw){
+  const page=R.youtubeChannel(raw);
+  if(!page)throw Error("Open a YouTube channel page (youtube.com/@name) to follow it.");
+  const known=follows.find(f=>sameChannel(f,page));if(known)return followView(known);
+  if(follows.length>=FOLLOW_MAX)throw Error("You already follow "+FOLLOW_MAX+" channels. Stop following one first.");
+  const r=await native({op:"channel",url:page,limit:30}).catch(e=>{
+    throw e.message==="Unknown operation."?Error("Update Toolbelt to follow channels: Manage apps > Check for updates now."):e;});
+  let f=follows.find(x=>x.id===r.channelId);
+  if(!f){
+    // What is already on the channel counts as seen: only videos published from now on are downloaded.
+    f={id:r.channelId,title:r.title,url:r.url,page,seen:r.items.filter(v=>v.available).map(v=>v.videoId),added:Date.now(),checkedAt:Date.now(),error:"",lastNew:0,lastNewAt:0};
+    follows.push(f);
+  }else f.page=page;
+  await followsSave();await followSchedule();return followView(f);
+}
+async function followRemove(id){follows=follows.filter(f=>f.id!==id);await followsSave();await followSchedule();return follows.map(followView);}
+async function followCheckOne(f){
+  const r=await native({op:"channel",url:f.url,limit:15});
+  f.title=r.title||f.title;
+  const seen=new Set(f.seen), fresh=[];
+  for(const v of r.items){
+    if(!v.available||seen.has(v.videoId))continue;
+    seen.add(v.videoId);f.seen.push(v.videoId);
+    if(!savedKeys.has(F.identity(watchUrl(v.videoId))))fresh.push(v);
+  }
+  f.seen=f.seen.slice(-FOLLOW_SEEN);
+  // The list comes newest first: download oldest first, and never more than a handful per check.
+  const queue=fresh.slice(0,FOLLOW_PER_CHECK).reverse();
+  if(queue.length){
+    const id="channel/"+f.id+"#"+Date.now();
+    const b={id,kind:"channel",title:f.title,folder:f.title,done:0,failed:0,cancelled:0,reading:false};
+    batches.set(id,b);await batchStore(b);
+    const out=await enqueue(channelRows(f,queue),null,{id,numbered:false,folder:f.title});
+    if(!out.added.length){batches.delete(id);await session.remove("batch/"+id);}
+    f.lastNew=out.added.length;f.lastNewAt=Date.now();
+  }
+  f.checkedAt=Date.now();f.error="";
+  return queue.length;
+}
+function followCheck(){
+  if(followChecking)return followChecking;
+  followChecking=(async()=>{
+    let found=0;
+    for(const f of [...follows]){
+      if(!Hub.isEnabled(APP))break;
+      try{found+=await followCheckOne(f);}
+      catch(e){f.checkedAt=Date.now();f.error=e.message;void HubLog.add({app:APP,msg:"Followed channel could not be checked: "+e.message,where:f.url});}
+      await followsSave();
+    }
+    return found;
+  })().finally(()=>{followChecking=null;});
+  return followChecking;
+}
+chrome.alarms.onAlarm.addListener(a=>{if(a.name===FOLLOW_ALARM)void initialized.then(followCheck).catch(()=>{});});
+// On a video page the channel is the owner link under the player; read only when the popup asks.
+async function pageChannel(tab){
+  const direct=R.youtubeChannel(tab.url);if(direct)return direct;
+  try{
+    const u=new URL(tab.url);if(!/(^|\.)youtube\.com$/.test(u.hostname)||u.pathname!=="/watch")return "";
+    const [hit]=await Promise.race([chrome.scripting.executeScript({target:{tabId:tab.id},func:()=>{
+      const a=document.querySelector("ytd-watch-metadata ytd-video-owner-renderer a[href], #owner ytd-video-owner-renderer a[href], ytd-video-owner-renderer a[href]");
+      return a?a.getAttribute("href"):"";}}),new Promise(r=>setTimeout(()=>r([]),1200))]);
+    return R.youtubeChannel(hit?.result||"");
+  }catch{return "";}
+}
 async function showInTab(tab,request,target={frameId:0}){
   let answer=await tell(tab.id,request,target);
   if(!answer?.opened){
@@ -907,6 +999,10 @@ async function handle(m,s){
     if(m.value)return setPrefs(m.value);
     return preferences;
   }
+  if(m.op==="follows" && trusted)return follows.map(followView);
+  if(m.op==="followAdd" && trusted)return followAdd(String(m.url||""));
+  if(m.op==="followRemove" && trusted)return followRemove(String(m.id||""));
+  if(m.op==="followCheck" && trusted){const found=await followCheck();return {found,follows:follows.map(followView)};}
   if(m.op==="pasteLink" && trusted)return downloadLink(m.url,Number.isInteger(m.tab)?m.tab:-1,"");
   if(m.op==="diagnose" && trusted){if(!Number.isInteger(m.tab))throw Error("Tab not found.");return diagnose(m.tab);}
   if(m.op==="shortcuts" && trusted){await chrome.tabs.create({url:"chrome://extensions/shortcuts"});return {};}
@@ -937,7 +1033,8 @@ async function handle(m,s){
   if(m.op==="playlistStop" && ui){readers.get(tabId)?.abort();return {};}
   if(m.op==="playlistQueue" && ui)return queuePlaylist(tab,m);
   if(m.op==="snapshot" && trusted){
-    return {page,drm:R.drm(page)?serviceName(R.drm(page)):"",playlistUrl:R.youtubePlaylist(tab.url),playlist:playlistHead(playlists.get(tabId)),site:R.hostOf(page),blocked:paused(page),meeting:R.meeting(page),prefs:preferences,focus:focus.get(tabId),
+    const channel=paused(page)?"":await pageChannel(tab), followed=channel?follows.find(f=>sameChannel(f,channel)):null;
+    return {page,channel,following:followed?followView(followed):null,drm:R.drm(page)?serviceName(R.drm(page)):"",playlistUrl:R.youtubePlaylist(tab.url),playlist:playlistHead(playlists.get(tabId)),site:R.hostOf(page),blocked:paused(page),meeting:R.meeting(page),prefs:preferences,focus:focus.get(tabId),
       rows:paused(page)?[]:[...rows.values()].filter(r=>r.tab===tabId && r.page===page && r.status!=="excluded").map(card),
       jobs:[...jobs.values()].sort((a,b)=>b.created-a.created).map(jobView)};
   }
@@ -995,7 +1092,7 @@ async function handle(m,s){
 }
 const known=["hello","register","snapshot","start","verify","hide","reveal","openFile","cancel","settings","openManager","inlineInfo","inlineDefault","jobs","toolbarInline",
   "playlistRead","playlistState","playlistStop","playlistQueue","playlistAuto","playlistCancel","rescanPage","leave","suppress","addLink","playhead","tools","preview","thumb","captureCopy",
-  "history","historyClear","folder","pasteLink","shortcuts","pageIdentity","diagnose"];
+  "history","historyClear","folder","pasteLink","shortcuts","pageIdentity","diagnose","follows","followAdd","followRemove","followCheck"];
 chrome.runtime.onMessage.addListener((m,s,respond)=>{
   if(s.id!==chrome.runtime.id || !known.includes(m?.op))return;
   let action;

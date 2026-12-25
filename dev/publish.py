@@ -4,6 +4,9 @@ Usage (from the dev folder):
   python publish.py key                       create the signing key (once, on this computer)
   python publish.py build --notes "text"      only build the files into dev/out/<version>/
   python publish.py release --notes "text"    build and create the GitHub Release (needs gh logged in)
+  python publish.py release --beta --notes "text"
+                                              same, as a pre-release: only users with "Test versions (beta)" get it
+  python publish.py promote 6.6.0             turn a tested pre-release into the latest Release for everyone
   python publish.py build --local             catalog with a file:/// URL, to test updates offline
 
 Every build and release also makes Toolbelt-Setup.zip, the full installer with the tools in package/tools,
@@ -192,15 +195,33 @@ def cmd_release(args):
         die(f"Version {manifest_version()} is already published. Bump \"version\" in manifest.json.")
     version, folder = cmd_build(args)
     assets = [str(folder / f"toolbelt-{version}.zip"), str(folder / "catalog.json"), str(folder / SETUP_NAME)]
-    command = [gh, "release", "create", "v" + version, *assets, "--repo", repo, "--title", f"Toolbelt {version}",
-               "--notes", args.notes or f"Toolbelt {version}", "--latest"]
+    # A pre-release never becomes "latest": stable users and the Toolbelt-Setup.zip link keep the previous version.
+    command = [gh, "release", "create", "v" + version, *assets, "--repo", repo, "--title", f"Toolbelt {version}" + (" (beta)" if args.beta else ""),
+               "--notes", args.notes or f"Toolbelt {version}", *(["--prerelease", "--latest=false"] if args.beta else ["--latest"])]
     if args.target:
         command += ["--target", args.target]
     if subprocess.run(command).returncode:
         die("gh could not create the Release. See the message above.")
     print(f"\n  Published: https://github.com/{repo}/releases/tag/v{version}")
+    if args.beta:
+        print("  Pre-release: only users with Manage > Updates > Test versions (beta) receive it.")
+        print(f"  When it works well: python publish.py promote {version}")
+        return
     print(f"  Installer for new users: https://github.com/{repo}/releases/latest/download/{SETUP_NAME}")
     print("  Everyone with Toolbelt receives it at the next update check (every 3 hours by default), or right away via Manage > Check for updates now.")
+
+
+def cmd_promote(args):
+    gh = shutil.which("gh")
+    if not gh:
+        die("Install the GitHub CLI (gh) and sign in with: gh auth login")
+    repo, tag = repository(), "v" + args.version.removeprefix("v")
+    if subprocess.run([gh, "release", "view", tag, "--repo", repo], capture_output=True).returncode:
+        die(f"There is no Release {tag}.")
+    title = f"Toolbelt {tag[1:]}"
+    if subprocess.run([gh, "release", "edit", tag, "--repo", repo, "--prerelease=false", "--latest", "--title", title]).returncode:
+        die("gh could not change the Release. See the message above.")
+    print(f"\n  {title} is now the latest Release: everyone receives it at the next update check.")
 
 
 def main():
@@ -219,10 +240,13 @@ def main():
             s.add_argument("--local", action="store_true", help="catalog with a file:/// URL for local testing")
         else:
             s.add_argument("--target", default="", help="branch or commit for the release tag (default: the default branch)")
+            s.add_argument("--beta", action="store_true", help="publish as a pre-release, only for users of the beta channel")
+    s = sub.add_parser("promote", help="make a tested pre-release the latest Release")
+    s.add_argument("version", help="the version to promote, for example 6.6.0")
     args = p.parse_args()
     if args.command == "release":
         args.local = False
-    {"key": cmd_key, "build": cmd_build, "release": cmd_release}[args.command](args)
+    {"key": cmd_key, "build": cmd_build, "release": cmd_release, "promote": cmd_promote}[args.command](args)
 
 
 if __name__ == "__main__":

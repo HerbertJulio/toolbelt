@@ -31,6 +31,16 @@ REGISTRY = r"Software\Google\Chrome\NativeMessagingHosts" + "\\" + APP
 OTHER_BROWSERS = (r"Software\Microsoft\Edge", r"Software\BraveSoftware\Brave-Browser", r"Software\Chromium")
 ORIGIN = "chrome-extension://bjpgfhbhlnjhnffkajdionbkcgilelaa/"
 MODES = {"full", "audio", "mute"}
+# Audio-only formats: FFmpeg encoder settings and file extension. M4A and Opus keep the site's own track when it
+# already has that codec (no quality loss); MP3 and FLAC are always encoded.
+AUDIO = {
+    "mp3": (["-c:a", "libmp3lame", "-q:a", "2"], ".mp3", None),
+    "m4a": (["-c:a", "aac", "-b:a", "192k"], ".m4a", "aac"),
+    "opus": (["-c:a", "libopus", "-b:a", "160k"], ".opus", "opus"),
+    "flac": (["-c:a", "flac"], ".flac", None),
+}
+# SponsorBlock categories cut out when asked: paid promotion, self-promotion and "like and subscribe" reminders.
+SPONSOR_CATEGORIES = "sponsor,selfpromo,interaction"
 API = 4
 FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # The yt-dlp in the tools folder updates itself: every 2 days, or 6 hours after an extraction error.
@@ -482,8 +492,15 @@ def playlist(req, control):
     entries = data.get("entries")
     if not isinstance(entries, list):
         raise Problem("YouTube did not return a list of videos.")
+    items = list_items(entries[:page_size], start)
+    return {"listId": list_id, "title": str(data.get("title") or "YouTube playlist")[:160], "items":items,
+            "next": start + page_size if len(entries) > page_size else None}
+
+
+def list_items(entries, start=1):
+    """Flat yt-dlp entries as the extension's list items. Deleted, private, live and upcoming videos are unavailable."""
     items = []
-    for i, entry in enumerate(entries[:page_size], start):
+    for i, entry in enumerate(entries, start):
         entry = entry if isinstance(entry, dict) else {}
         vid = str(entry.get("id") or "")
         title = str(entry.get("title") or vid or "Unavailable video")[:180]
@@ -491,16 +508,47 @@ def playlist(req, control):
             "[deleted video]", "[private video]", "[unavailable video]"} and entry.get("live_status") not in {"is_live", "is_upcoming"} and not entry.get("is_live")
         items.append({"videoId":vid if available else "", "title":title, "number":i, "available":available,
                       "duration":entry.get("duration") or 0})
-    return {"listId": list_id, "title": str(data.get("title") or "YouTube playlist")[:160], "items":items,
-            "next": start + page_size if len(entries) > page_size else None}
+    return items
 
 
-def format_spec(mode, height):
+CHANNEL_PATH = re.compile(r"^/(@[^/?#\s]{1,100}|channel/UC[\w-]{22}|c/[^/?#\s]{1,100}|user/[^/?#\s]{1,100})(?:/|$)")
+
+
+def channel(req, control):
+    """Newest uploads of a YouTube channel (the Videos tab: no Shorts, no live streams), newest first."""
+    parsed = urlsplit(checked_url(req.get("url")))
+    host = (parsed.hostname or "").lower()
+    match = CHANNEL_PATH.match(parsed.path)
+    if not (host == "youtube.com" or host.endswith(".youtube.com")) or not match:
+        raise Problem("Open a YouTube channel page (youtube.com/@name) to follow it.")
+    limit = req.get("limit", 20)
+    if type(limit) is not int or not 1 <= limit <= 50:
+        raise Problem("Invalid number of videos.")
+    url = "https://www.youtube.com/" + match.group(1) + "/videos"
+    yt, _ = binaries()
+    with common_args({"url": url}) as (args, _):
+        proc = control.run(yt + args + ["--yes-playlist", "--flat-playlist", "--skip-download",
+                           "--playlist-end", str(limit), "--dump-single-json", "--", url], timeout=100)
+    if proc.returncode:
+        raise media_failure(proc.stderr.decode("utf-8", "replace"), "Could not look up the channel.")
+    data = json.loads(proc.stdout)
+    channel_id = str(data.get("channel_id") or data.get("id") or "")
+    entries = data.get("entries")
+    if not re.fullmatch(r"UC[\w-]{22}", channel_id, re.ASCII) or not isinstance(entries, list):
+        raise Problem("YouTube did not return this channel's videos.")
+    name = str(data.get("channel") or data.get("uploader") or data.get("title") or "YouTube channel")
+    name = re.sub(r"\s+-\s+Videos$", "", name)[:120]
+    return {"channelId": channel_id, "title": name, "url": "https://www.youtube.com/channel/" + channel_id,
+            "items": list_items(entries[:limit])}
+
+
+def format_spec(mode, height, audio="mp3"):
     if mode not in MODES or type(height) is not int or not 0 <= height <= 65535:
         raise Problem("Invalid download option.")
     limit = "[height=" + str(height) + "]" if height else ""
     if mode == "audio":
-        return "ba/b"
+        # Prefer a track that can be kept as it is; any audio otherwise.
+        return {"m4a": "ba[acodec^=mp4a]/ba/b", "opus": "ba[acodec=opus]/ba/b"}.get(audio, "ba/b")
     if mode == "mute":
         return "bv*" + limit
     return "bv*" + limit + "+ba/b" + limit
@@ -584,7 +632,17 @@ def clip_bounds(value):
     return start, end
 
 
-def convert(ffmpeg, source, output, mode, report, clip=None, control=None):
+def audio_codec(source, ffmpeg, control):
+    probe = tool("ffprobe") or str(Path(ffmpeg).with_name("ffprobe" + Path(ffmpeg).suffix))
+    try:
+        result = control.run([probe, "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name",
+                              "-of", "csv=p=0", str(source)], timeout=30)
+        return result.stdout.decode("ascii", "replace").strip().lower()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def convert(ffmpeg, source, output, mode, report, clip=None, control=None, audio="mp3"):
     ctl = control or Transfer()
     start, end = clip_bounds(clip)
     cutting = bool(start or end is not None)
@@ -604,7 +662,9 @@ def convert(ffmpeg, source, output, mode, report, clip=None, control=None):
     if end is not None:
         args += ["-t", f"{(end - start) / 1000:.3f}"]
     if mode == "audio":
-        options = ["-map", "0:a:0", "-vn", "-c:a", "libmp3lame", "-q:a", "2"]
+        encode, _, keep = AUDIO[audio]
+        same = keep and not cutting and audio_codec(source, ffmpeg, ctl) == keep
+        options = ["-map", "0:a:0", "-vn"] + (["-c:a", "copy"] if same else encode)
     else:
         options = ["-map", "0:v:0", "-c:v", "libx264" if cutting else "copy"]
         options += ["-an"] if mode == "mute" else ["-map", "0:a:0", "-c:a", "aac" if cutting else "copy"]
@@ -628,6 +688,31 @@ def convert(ffmpeg, source, output, mode, report, clip=None, control=None):
         raise Problem(diagnostic(result.stderr.decode("utf-8", "replace"), "FFmpeg could not prepare the file."))
     if not output.is_file() or output.stat().st_size == 0:
         raise Problem("FFmpeg did not produce a complete file.")
+
+
+def embed_cover(ffmpeg, output, cover, mode, audio, control):
+    """Put the video's thumbnail inside the file as its cover. An extra: on any failure the file stays as it was."""
+    if not cover.is_file() or cover.stat().st_size == 0 or (mode == "audio" and audio == "opus"):
+        return False
+    covered = output.with_name("covered" + output.suffix)
+    if mode == "audio":
+        options = ["-map", "0:a", "-map", "1:0", "-c", "copy", "-disposition:v:0", "attached_pic"]
+        options += ["-id3v2_version", "3"] if audio == "mp3" else []
+    else:
+        # The cover comes after the real video track, so players and video_height() keep using v:0.
+        # Only the media tracks: the MP4 chapter track is rebuilt from the chapters, never copied as data.
+        options = ["-map", "0:v:0", "-map", "0:a?", "-map", "1:0", "-c", "copy", "-disposition:v:1", "attached_pic", "-movflags", "+faststart"]
+    try:
+        result = control.run([ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", str(output), "-i", str(cover)]
+                             + options + [str(covered)], timeout=300)
+    except (OSError, subprocess.TimeoutExpired):
+        covered.unlink(missing_ok=True)
+        return False
+    if result.returncode or not covered.is_file() or covered.stat().st_size < output.stat().st_size // 2:
+        covered.unlink(missing_ok=True)
+        return False
+    os.replace(covered, output)
+    return True
 
 
 RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
@@ -737,10 +822,12 @@ def download(req, report, control=None):
     ctl = control or Transfer()
     mode, height = req.get("mode"), req.get("height", 0)
     start, end = clip_bounds(req.get("clip"))
-    selection = format_spec(mode, height)
+    audio = req.get("audio") if req.get("audio") in AUDIO else "mp3"
+    selection = format_spec(mode, height, audio)
     unknown_height = req.get("sourceHeightUnknown") is True
     if unknown_height:
-        selection = format_spec(mode, 0)
+        selection = format_spec(mode, 0, audio)
+    embed = req.get("embed") is True
     yt, ffmpeg = binaries()
     if not ffmpeg:
         raise Problem("FFmpeg not found. Install it or put ffmpeg.exe and ffprobe.exe in the tools folder.")
@@ -761,7 +848,17 @@ def download(req, report, control=None):
                            "--merge-output-format", "mkv", "-f", selection, "-S", "res,vcodec:h264,acodec:aac",
                            "-o", "media_%(id).32s.%(ext)s",
                            "--print-to-file", "after_move:filepath", record_name,
-                           "--print-to-file", "after_move:%(title)s", "title.txt", "--", url]
+                           "--print-to-file", "after_move:%(title)s", "title.txt"]
+        if embed:
+            # Title, artist, date and chapters go into the downloaded file; FFmpeg keeps them in the final one.
+            cmd += ["--embed-metadata", "--embed-chapters", "--write-thumbnail", "--convert-thumbnails", "jpg",
+                    "-o", "thumbnail:cover.%(ext)s"]
+        host = (urlsplit(url).hostname or "").lower()
+        youtube = host in {"youtube.com", "youtu.be"} or host.endswith(".youtube.com")
+        if req.get("sponsor") is True and youtube and not (start or end is not None):
+            # Clips keep the original timeline: the times the user chose would no longer match after a cut.
+            cmd += ["--sponsorblock-remove", SPONSOR_CATEGORIES]
+        cmd += ["--", url]
         variants = [selection]
         is_linkedin = linkedin(req)
         if is_linkedin:
@@ -783,15 +880,20 @@ def download(req, report, control=None):
                     raise
                 report("Trying another version of the same video", None)
                 shutil.rmtree(incoming)
-        extension = ".mp3" if mode == "audio" else ".mp4"
+        extension = AUDIO[audio][1] if mode == "audio" else ".mp4"
         ready = work / "final"
         ready.mkdir()
         output = ready / ("media" + extension)
-        report({"audio": "Converting to MP3", "mute": "Removing the audio track", "full": "Preparing the MP4"}[mode], None)
+        report({"audio": "Converting to " + {"mp3": "MP3", "m4a": "M4A", "opus": "Opus", "flac": "FLAC"}[audio],
+                "mute": "Removing the audio track", "full": "Preparing the MP4"}[mode], None)
         cutting = bool(start or end is not None)
         if cutting:
             report("Cutting the clip", None)
-        convert(ffmpeg, source, output, mode, report, req.get("clip"), ctl)
+        convert(ffmpeg, source, output, mode, report, req.get("clip"), ctl, audio)
+        if embed:
+            # Without a thumbnail, or for a format that takes none, the file is simply saved without a cover.
+            report("Adding the cover", None)
+            embed_cover(ffmpeg, output, source.parent / "cover.jpg", mode, audio, ctl)
         titled = source.parent / "title.txt"
         title = titled.read_text(encoding="utf-8-sig").strip().splitlines()[0] if titled.is_file() and titled.stat().st_size else ""
         title = clean_name(title or req.get("title") or source.stem)
@@ -1176,13 +1278,15 @@ def update(req):
 def respond(req, control):
     op = req.get("op")
     try:
-        if op in ("inspect", "download", "playlist"):
+        if op in ("inspect", "download", "playlist", "channel"):
             refresh_downloader()
         if op == "inspect":
             result = inspect(req, control)
         elif op == "download":
             result = download(req, lambda stage, percent, speed="", eta="": send(
                 {"event": "progress", "stage": stage, "percent": percent, "speed": speed, "eta": eta}), control)
+        elif op == "channel":
+            result = channel(req, control)
         elif op == "playlist":
             result = playlist(req, control)
         elif op == "preview":
@@ -1237,7 +1341,7 @@ def main():
     except (Problem, OSError, ValueError):
         return 2
     ctl = Transfer()
-    if req.get("controlled") is True and req.get("op") in {"download", "inspect", "playlist"}:
+    if req.get("controlled") is True and req.get("op") in {"download", "inspect", "playlist", "channel"}:
         # The same channel that carries progress receives this request's cancellation.
         worker = threading.Thread(target=respond, args=(req, ctl))
         worker.start()

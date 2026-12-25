@@ -1,4 +1,4 @@
-# Toolbelt for Chrome · 6.5
+# Toolbelt for Chrome · 6.6
 
 Toolbelt is an extension that holds several apps. Click the Toolbelt icon in the Chrome toolbar to see the app grid, like Google's app launcher. You turn each app on or off in **Manage apps**, without installing another extension.
 
@@ -15,6 +15,14 @@ The apps:
 - **SiteNotes** keeps a sticky note for each site.
 - **FullShot** captures a whole page as an image or a PDF.
 - **Gist** summarizes any page without AI and remembers the pages you read, if you want.
+
+## What's new in 6.6
+
+- **Follow a YouTube channel**: on a channel page, or on one of its videos, the ClipSaver popup shows **Follow channel**. Every 6 hours ClipSaver checks the channel and downloads the new videos on its own, into a folder named after the channel. Videos that were already there when you followed it are not downloaded.
+- **Cover, title and chapters inside the file**: MP3, M4A, FLAC and MP4 files now carry the video's thumbnail as their cover, plus the title, channel, date and chapters. On by default; turn it off in **Settings**.
+- **More audio formats**: M4A, Opus and FLAC besides MP3 (**Settings → Audio format**). M4A and Opus keep the site's own track when possible, without converting.
+- **Skip sponsor segments**: optionally cuts paid promotions and "subscribe" reminders from YouTube videos, using the public SponsorBlock list. Off by default.
+- **Test versions (beta)**: in **Manage apps → Updates**, receive new versions before everyone else.
 
 ## What's new in 6.5
 
@@ -92,6 +100,8 @@ Everything goes into **%LOCALAPPDATA%\Programs\Toolbelt**, the program folder. I
 
 After an update, the popup shows the new version and what changed. If updates keep failing, the popup says so and links to the install steps.
 
+**Test versions (beta)** in **Manage apps → Updates** also brings versions published for testing, before everyone else gets them. They may still have problems. Turning it off keeps the version you have until a newer stable one comes out.
+
 The yt-dlp in the program folder also updates itself every two days, and sooner when a site stops working.
 
 ## Uninstall
@@ -149,6 +159,7 @@ To change the shortcuts, use **Settings → Keyboard shortcuts → Change shortc
 Open Toolbelt and click **ClipSaver**:
 
 - **Playlist** appears on a YouTube playlist (an address with **list=**). **Download whole playlist** queues every video in the default format, in a folder named after the playlist, numbered in order. Videos already downloaded, private or removed are skipped. **Stop** cancels the rest. **Choose videos** opens the side panel.
+- **Channel** appears on a YouTube channel page and on its videos. **Follow channel** checks the channel every 6 hours and downloads each new video in the default format, into a folder named after the channel. Only videos published after you follow it are downloaded, at most 10 per check. **Followed channels** opens the list in the side panel, where **Check for new videos now** and **Stop following** are.
 - **On this page** lists the videos found, with the one visible on screen first. **Download** uses the default format. **⋯** opens the full options for the video.
 - **Video link** downloads any address yt-dlp accepts, even without opening the page.
 - **Download button format** sets the default (Video, MP3 or No audio) and the maximum quality.
@@ -165,7 +176,8 @@ The panel button in the ClipSaver popup opens Chrome's side panel, with four tab
 - **Playlist**: recognizes the tab's address when it contains **list=**, or takes a YouTube playlist link. Load the videos, filter, select and download. Optional numbering keeps the original order in the file names. **Download entire playlist** reads every page of the list and downloads it into its own folder, like the popup button.
 - **Downloads**: queue, progress and history. Each item has **Open**, **Show in folder**, **Retry** and **Remove from list**. **Clear finished** only clears the list; the files stay on disk.
 - **Settings**: everything saves as soon as you change it.
-  - **Default download**: default format and quality, subtitles, and what happens when the button is clicked.
+  - **Default download**: default format and quality, the audio format (MP3, M4A, Opus or FLAC), subtitles, the cover, title and chapters inside the file, and cutting sponsor segments on YouTube (SponsorBlock). The SponsorBlock option sends the SponsorBlock service only the first characters of a hash of the video's ID, never your account or Chrome sign-in, and is not applied to clips.
+  - **Followed channels**: the channels ClipSaver checks for new videos, when each was last checked, **Check for new videos now** and **Stop following**.
   - **Button visibility**: icon that expands on hover, always with the **Download** label, only while hovering the video, or off.
   - **Account and notifications**: Chrome sign-in and the download-finished notification.
   - **Download folder**: **Choose folder…** opens the Windows picker. **Use Downloads\Videos** goes back to the default.

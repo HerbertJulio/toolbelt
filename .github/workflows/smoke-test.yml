@@ -1,0 +1,45 @@
+name: Smoke test
+
+# Loads the extension in a throwaway Chromium, turns every app on, opens every app page and a few
+# local test sites, and fails on any script error (dev/smoke_test.js).
+#
+# Unlike the security check, this runs the pull request's code: only inside the browser sandbox,
+# with a read-only token and no secrets. Test sites are answered locally; nothing is sent anywhere.
+# Playwright is pinned and installed without its install scripts.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PLAYWRIGHT_VERSION: "1.57.0"
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Playwright (pinned) and Chromium
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock --ignore-scripts --prefix "$RUNNER_TEMP/pw" "playwright-core@${PLAYWRIGHT_VERSION}"
+          node "$RUNNER_TEMP/pw/node_modules/playwright-core/cli.js" install --with-deps chromium
+
+      - name: Run the smoke test
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: node dev/smoke_test.js package/extension

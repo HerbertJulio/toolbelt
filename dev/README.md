@@ -167,6 +167,10 @@ The installed Toolbelt and the `package/extension` folder share the same key, so
   3. In Toolbelt, open **Manage apps → Check for updates now**.
   4. Delete `update-test.json` afterwards. The signature is still required in this mode.
 
+## Smoke test
+
+`dev/smoke_test.js` loads the extension in Chromium, turns every app on, opens every app page and a few local test sites, and fails on any script error, including entries in the problem log. CI runs it on every pull request (`.github/workflows/smoke-test.yml`). To run it here, see the comment at the top of the file. It needs `playwright-core`, which stays out of the repository.
+
 ## Publish a new version
 
 Once, on each computer that publishes:
@@ -184,6 +188,15 @@ For each version:
 ```
 python publish.py release --notes "What changed, in one or two sentences."
 ```
+
+To try a version with a few people first, publish it as a pre-release. Only users with **Manage apps → Updates → Test versions (beta)** receive it; everyone else, and the `Toolbelt-Setup.zip` link, keep the latest stable Release. When it works well, promote the same version, without building again:
+
+```
+python publish.py release --beta --notes "What changed."
+python publish.py promote 6.6.0
+```
+
+The beta channel reads the repository's Release list from the GitHub API (no sign-in) and takes the highest version that has a `catalog.json`, pre-releases included. The catalog signature is checked the same way. A broken pre-release is fixed by publishing a higher version, also as `--beta`.
 
 The script checks the syntax of all JavaScript, builds `toolbelt-<version>.zip`, signs `catalog.json` and creates the `v<version>` Release in the `CATALOG` repository (in `host/updater.py`), marked as latest. Everyone with Toolbelt receives it at the next update check (every 3 hours by default, set in **Manage apps → Updates**), or right away with **Check for updates now**. The notes show up in **Manage apps → Updates**.
 

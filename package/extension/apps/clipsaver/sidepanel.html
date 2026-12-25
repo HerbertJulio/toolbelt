@@ -58,9 +58,12 @@
   <label id="language-line">Language<select id="language"><option value="auto">Automatic (browser language)</option><option value="en" translate="no">English</option><option value="pt" translate="no">Português</option></select></label>
   <form id="prefs" class="stack">
     <h3>Default download</h3>
-    <div class="grid"><label>Format<select name="mode"><option value="full">MP4 with audio</option><option value="audio">MP3 (audio only)</option><option value="mute">MP4 without audio</option></select></label>
+    <div class="grid"><label>Format<select name="mode"><option value="full">MP4 with audio</option><option value="audio">Audio only</option><option value="mute">MP4 without audio</option></select></label>
     <label>Maximum quality<select name="limit"><option value="0">Best available</option><option value="360">Up to 360p</option><option value="480">Up to 480p</option><option value="720">Up to 720p</option><option value="1080">Up to 1080p</option><option value="1440">Up to 1440p</option><option value="2160">Up to 4K</option></select></label></div>
+    <label>Audio format<select name="audio"><option value="mp3">MP3 (plays everywhere)</option><option value="m4a">M4A (AAC)</option><option value="opus">Opus (smallest file)</option><option value="flac">FLAC (for editing, larger)</option></select></label>
     <label class="check"><input type="checkbox" name="subs"> Also download subtitles when the video has them (.srt)</label>
+    <label class="check"><input type="checkbox" name="embed"> Put the cover, title and chapters inside the file</label>
+    <label class="check"><input type="checkbox" name="sponsor"> Cut sponsor segments and “subscribe” reminders on YouTube (SponsorBlock list; not applied to clips)</label>
     <h3>Button on videos</h3>
     <label>When the button is clicked<select name="click"><option value="menu">Open options (format, quality and trim)</option><option value="quick">Download right away in the default format</option></select></label>
     <label>Button visibility<select name="visibility"><option value="compact">Icon that expands on hover</option><option value="label">Always show the “Download” label</option><option value="hover">Only while hovering the video</option><option value="hidden">Off (use the Toolbelt icon in the toolbar)</option></select></label>
@@ -78,6 +81,10 @@
     <div id="ap-preview" aria-label="Button preview"><span class="ap-video">Preview</span><span id="ap-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span></div>
     <div class="row-actions"><button class="primary">Save appearance</button><button type="button" id="ap-reset" class="link">Use the global default</button></div></form>
   <h3>Sites</h3><button id="pause-site"></button><div id="paused-sites"></div>
+  <h3>Followed channels</h3>
+  <p id="follow-empty" class="muted">No channels yet. Open a YouTube channel, or one of its videos, and click Follow channel in the ClipSaver popup. New videos download on their own, into a folder named after the channel.</p>
+  <div id="follow-list"></div>
+  <button type="button" id="follow-check" hidden>Check for new videos now</button>
   <h3>Keyboard shortcuts</h3><dl id="shortcut-list"></dl><button type="button" id="shortcuts" class="link">Change shortcuts in Chrome</button>
   <details id="add-link"><summary>Check a post link on this tab</summary><form id="add-form" class="stack"><input id="post-url" type="url" required placeholder="https://…" aria-label="Post link"><button>Check post</button></form></details>
   <details id="tools-info"><summary>Tools installed on Windows</summary><dl id="tools-facts"></dl></details>
